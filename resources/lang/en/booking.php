@@ -21,8 +21,8 @@ return [
     'rate_limited' => 'The bookkeeping is taking no more bookings for now. Nothing was booked; try again later.',
 
     'error' => [
-        // Last resort for a row without a message — a row this package did not
-        // write, because those always carry one.
+        // For an answer without Hub's envelope, whose own text is a gateway's,
+        // and for a row without a message.
         'unknown' => 'The bookkeeping returned an unknown error.',
     ],
 

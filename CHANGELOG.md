@@ -1,5 +1,78 @@
 # Changelog
 
+## [0.35.0] — 2026-12-01
+
+### Changed
+
+- **A `5xx` on `createDocument()` is stored as `STATUS_UNKNOWN` and returned.**
+  Before, it was stored as `STATUS_UNAVAILABLE` and thrown as
+  `BookingTemporarilyUnavailable`, which invited a retry although Hub may have
+  posted the document. `BookingRunner` now gives status `422` with
+  `needsManualCheck` true and `mayRetry()` false. This goes by HTTP status,
+  whatever `category` or `retryable` says, and includes a gateway page without
+  Hub's envelope and a `408`. The row keeps Hub's error, message, request id
+  and category when the answer carried Hub's envelope, and the exception is
+  reported. A job that retried on a `5xx` no longer does.
+  - Only `provider_disabled` keeps `STATUS_UNAVAILABLE` and the exception. A
+    `429` keeps them as well.
+  - `provider_disabled` and `429` are recognised by status, so one that carries
+    an authentication, authorization or validation category is now
+    `STATUS_UNAVAILABLE` too instead of `STATUS_FAILED`.
+- **`document_already_posted` and `idempotency_key_reuse` are stored as
+  `STATUS_UNKNOWN`** instead of `STATUS_REJECTED`, with `needsManualCheck`.
+  A `retryable: true` answer still throws `BookingAlreadyInProgress` first. The
+  codes moved from `DocumentBooker::REJECTIONS` to `MANUAL_CHECKS`.
+- **A subclass of `DocumentBooker` is asked about fewer answers.** An override
+  of `decidesNothing()` or `isRejection()` no longer sees a `5xx` or a `408`,
+  and an override of `isRejection()` no longer sees `document_already_posted`
+  or `idempotency_key_reuse`.
+- **`DocumentBooker` updates an existing row inside a transaction on the ledger
+  connection**, after reading it with `lockForUpdate()`, and tries three times
+  on a lock error. Model listeners run inside that transaction. When one throws
+  from `updated` or `saved`, the outcome is written once more without events and
+  the exception is thrown on, so a
+  listener does not cost a posting, with two limits: the second write can fail
+  too, which is reported, and a caller's own transaction that rolls back on the
+  rethrown exception takes the outcome with it. A
+  listener's own database changes on the ledger connection are rolled back with
+  its attempt. A retry after a lock error on the `UPDATE` itself fires `saving`
+  and `updating` again. In a caller's transaction a lock error ends that
+  transaction and is thrown on. A refused write fires no model event.
+  - A lock wait timeout counts as a lock error and is retried. A booking can
+    block for up to three times the database's lock wait, six times when the
+    quiet write runs too. Allow for that in job timeouts.
+  - A unique violation on a consumer's own unique column is now rethrown on an
+    update that leaves account, type and external id unchanged. Before, it was taken for an insert race.
+
+### Fixed
+
+- **A late answer no longer overwrites a posted row.** The row
+  is judged as it is at that moment, under a lock. Only a posting
+  replaces a posted row, unless the bookkeeping deleted the document. When the
+  row was posted meanwhile, `book()` returns that row.
+- **An unknown row stays unknown after a `429`, a `provider_disabled` or an
+  attachment that fails to render.** The first two still throw with
+  `retryAfter`. The last returns a record that says `attachment_render_failed`
+  while the stored row is untouched; calling `save()` on it does not write that
+  answer. Any other refusal still replaces an unknown row, and a posting always
+  does.
+- **An unknown outcome survives the insert race.** It now replaces a winner that
+  is unavailable, failed or rejected; before, the winner was returned and the
+  outcome was lost. A posted or unknown winner stays, and a posting also
+  replaces a winner the bookkeeping deleted. The merge does not write your own
+  columns on the winner.
+- **A gateway page no longer ends up in `error_message`.** A `5xx`, `408` or
+  `429` without Hub's error code stores a line from `hub::booking` instead, with
+  `hub_error` as `error`. A `category` or `request_id` that is not a plain token
+  is left empty.
+  Every stored non-posted outcome is valid UTF-8 and capped: `error_message` at
+  2000 characters, `error`, `category` and `request_id` at 255. The raw answer
+  of a lost response still reaches `report()`.
+- **An outcome is written against the row as it is now**, not as it was loaded
+  before the send. A row that was removed meanwhile is inserted again instead of
+  losing the outcome. After a normal update the model handed to `store()`
+  carries the stored state.
+
 ## [0.34.0] — 2026-10-29
 
 ### Added

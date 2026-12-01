@@ -118,8 +118,9 @@ DO NOT
 - Write my own booking-state table, retry loop, idempotency key, concurrency
   lock, or "already booked?" check — `Booking\DocumentBooker` and the
   `hub_documents` ledger own all five, and the rules are not guessable
-- Record a row for a 429, a 5xx or a dropped connection. No row and a row
-  saying failed mean different things to the next run
+- Write a row of my own for a 429, a 5xx or a dropped connection. The package
+  records `unavailable` or `unknown`, and those mean different things to the
+  next run
 - Resend a document whose ledger row says `posted` or `unknown`
 
 DONE WHEN
@@ -137,5 +138,5 @@ DONE WHEN
 - If booking: no class in my app writes to `hub_documents` except through
   `DocumentBooker`, and `grep` finds no second retry/idempotency/lock helper
 - If booking: a test proves a document whose ledger row is `posted` sends
-  nothing on a second attempt, and that a 5xx leaves no row behind
+  nothing on a second attempt, and that a 502 leaves an `unknown` row and is not retried
 ```

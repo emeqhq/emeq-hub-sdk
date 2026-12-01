@@ -3,17 +3,29 @@
 declare(strict_types=1);
 
 use Emeq\HubSdk\Booking\AccountingChangeRecorder;
+use Emeq\HubSdk\Booking\BookingMessages;
+use Emeq\HubSdk\Booking\BookingOutcome;
 use Emeq\HubSdk\Booking\DocumentBooker;
 use Emeq\HubSdk\Booking\HubDocument;
+use Emeq\HubSdk\Contracts\ResolvesAccountId;
 use Emeq\HubSdk\Exceptions\BookingAlreadyInProgress;
 use Emeq\HubSdk\Exceptions\BookingTemporarilyUnavailable;
 use Emeq\HubSdk\Exceptions\MissingConfigurationException;
 use Emeq\HubSdk\Http\HubConnector;
 use Emeq\HubSdk\Http\Request\Accounting\CreateDocumentRequest;
+use Emeq\HubSdk\Hub;
 use Emeq\HubSdk\Testing\HubMock;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitting;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Saloon\Http\Faking\MockClient;
@@ -59,6 +71,8 @@ function hubError(string $error, int $status = 422, string $category = 'VALIDATI
 
 afterEach(function (): void {
     MockClient::destroyGlobal();
+    HubDocument::flushEventListeners();
+    HubDocument::preventAccessingMissingAttributes(false);
 });
 
 it('records what the bookkeeping answered', function (): void {
@@ -96,13 +110,13 @@ it('will not resend a document that is already in the bookkeeping', function ():
 });
 
 it('records a refusal as rejected, not as failed', function (): void {
-    mockHub(hubError('document_already_posted'));
+    mockHub(hubError('upstream_rejected'));
 
     $record = booker()->book(canonicalDocument());
 
     expect($record->status)->toBe(HubDocument::STATUS_REJECTED)
-        ->and($record->error)->toBe('document_already_posted')
-        ->and($record->error_message)->toBe('Hub says document_already_posted.');
+        ->and($record->error)->toBe('upstream_rejected')
+        ->and($record->error_message)->toBe('Hub says upstream_rejected.');
 });
 
 it('rejects a document Hub cannot map, without reporting it as a bug', function (array $retryable): void {
@@ -146,18 +160,23 @@ it('leaves no row when Hub is still working on the same key', function (): void 
     expect(HubDocument::query()->count())->toBe(0);
 });
 
-it('records a rate limit or an upstream outage instead of losing the attempt', function (int $status): void {
-    mockHub(hubError('upstream_unavailable', $status, 'SERVER_ERROR'));
+it('records a rate limit or a disabled provider instead of losing the attempt', function (int $status, string $error, string $category): void {
+    mockHub(hubError($error, $status, $category, ['Retry-After' => '17']));
 
     expect(fn () => booker()->book(canonicalDocument()))
-        ->toThrow(BookingTemporarilyUnavailable::class);
+        ->toThrow(fn (BookingTemporarilyUnavailable $e) => expect($e->retryAfter)->toBe(17));
 
     $record = HubDocument::query()->sole();
 
     expect($record->status)->toBe(HubDocument::STATUS_UNAVAILABLE)
-        ->and($record->error)->toBe('upstream_unavailable')
+        ->and($record->error)->toBe($error)
         ->and($record->booked_at)->toBeNull();
-})->with([429, 500, 503]);
+})->with([
+    'rate limit' => [429, 'upstream_rate_limited', 'RATE_LIMIT'],
+    'rate limit, other category' => [429, 'upstream_rate_limited', 'AUTHENTICATION_ERROR'],
+    'provider disabled' => [503, 'provider_disabled', 'SERVER_ERROR'],
+    'provider disabled, other category' => [503, 'provider_disabled', 'AUTHORIZATION_ERROR'],
+]);
 
 it('records a conflicted itheorie purchase as rejected, not as unavailable', function (): void {
     mockHub(hubError('purchase_in_flight', 409, 'CONFLICT', retryable: false));
@@ -636,3 +655,1145 @@ it('books a deleted document again against a ledger without the change columns',
     expect(booker()->book(canonicalDocument())->external_number)->toBe('26800001');
     $mock->assertNothingSent();
 });
+
+/** @param  array<string, mixed>  $overrides */
+function earlierRow(string $status, array $overrides = []): HubDocument
+{
+    return HubDocument::query()->create(array_merge([
+        'account_id' => 'tenant-1',
+        'type' => 'sales_invoice',
+        'external_id' => 'inv-1',
+        'status' => $status,
+        'error' => $status === HubDocument::STATUS_POSTED ? null : 'earlier_answer',
+    ], $overrides));
+}
+
+/** @param  array<string, mixed>|null  $change  null deletes the row */
+function mockHubWhileRowChanges(?array $change, MockResponse $response): void
+{
+    app(HubConnector::class)->withMockClient(new MockClient([
+        CreateDocumentRequest::class => function () use ($change, $response): MockResponse {
+            $rows = HubDocument::query()->toBase();
+            $change === null ? $rows->delete() : $rows->update($change);
+
+            return $response;
+        },
+    ]));
+}
+
+function bookedMeanwhile(): array
+{
+    return ['status' => HubDocument::STATUS_POSTED, 'external_ref' => 'winner-ref', 'error' => null];
+}
+
+it('records an unexplained server answer as unknown, whatever its category or retryable says', function (int $status, string $error, string $category, ?bool $retryable): void {
+    Exceptions::fake();
+    mockHub(hubError($error, $status, $category, retryable: $retryable));
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($record->error)->toBe($error)
+        ->and($record->error_message)->toBe("Hub says {$error}.")
+        ->and($record->request_id)->toBe('01JZZ0000000000000000000RQ')
+        ->and($record->category)->toBe($category);
+
+    Exceptions::assertReportedCount(1);
+})->with([
+    'upstream_error' => [502, 'upstream_error', 'SERVER_ERROR', null],
+    'upstream_unavailable' => [503, 'upstream_unavailable', 'SERVER_ERROR', null],
+    'sync_outcome_unknown' => [503, 'sync_outcome_unknown', 'SERVER_ERROR', null],
+    'timeout' => [504, 'gateway_timeout', 'SERVER_ERROR', null],
+    'retryable' => [503, 'upstream_unavailable', 'SERVER_ERROR', true],
+    'transient code' => [503, 'document_sync_in_progress', 'CONFLICT', null],
+    'rejection code' => [502, 'upstream_rejected', 'PROVIDER_ERROR', false],
+    'authentication category' => [500, 'boom', 'AUTHENTICATION_ERROR', null],
+    'authorization category' => [502, 'boom', 'AUTHORIZATION_ERROR', null],
+    'validation category' => [503, 'boom', 'VALIDATION_ERROR', null],
+    'gateway 408' => [408, 'request_timeout', 'UNKNOWN_ERROR', null],
+    'retryable 408' => [408, 'request_timeout', 'VALIDATION_ERROR', true],
+]);
+
+it('records a gateway page without our envelope as unknown', function (int $status, string $body): void {
+    mockHub(MockResponse::make($body, $status));
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($record->error)->toBe('hub_error')
+        ->and($record->category)->toBe('UNKNOWN_ERROR');
+})->with([500, 502, 503, 504, 408])->with(['html' => '<h1>Gateway</h1>', 'empty' => '', 'json' => '{}']);
+
+it('still fails a document when the package is not configured, since nothing was sent', function (): void {
+    config()->set('hub.pat', '');
+    app()->forgetInstance(HubConnector::class);
+    $mock = mockHub(HubMock::createDocument());
+
+    expect(booker()->book(canonicalDocument())->status)->toBe(HubDocument::STATUS_FAILED);
+    $mock->assertNothingSent();
+});
+
+it('asks for a manual check when Hub says the document was posted or sent before', function (string $error, int $status, string $category, ?bool $retryable): void {
+    Exceptions::fake();
+    mockHub(hubError($error, $status, $category, retryable: $retryable));
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($record->error)->toBe($error)
+        ->and(BookingOutcome::from($record)->needsManualCheck)->toBeTrue();
+
+    Exceptions::assertNothingReported();
+})->with(['document_already_posted', 'idempotency_key_reuse'])->with([
+    'conflict' => [409, 'CONFLICT', null],
+    'conflict, not retryable' => [409, 'CONFLICT', false],
+    'validation' => [422, 'VALIDATION_ERROR', null],
+]);
+
+it('trusts retryable before the already-posted codes', function (string $error): void {
+    mockHub(hubError($error, 409, 'CONFLICT', retryable: true));
+
+    expect(fn () => booker()->book(canonicalDocument()))
+        ->toThrow(BookingAlreadyInProgress::class);
+
+    expect(HubDocument::query()->count())->toBe(0);
+})->with(['document_already_posted', 'idempotency_key_reuse']);
+
+it('never overwrites a row that was posted while this attempt ran', function (MockResponse $response, bool $throws): void {
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHubWhileRowChanges(bookedMeanwhile(), $response);
+
+    if ($throws) {
+        expect(fn () => booker()->book(canonicalDocument()))->toThrow(BookingTemporarilyUnavailable::class);
+    } else {
+        expect(booker()->book(canonicalDocument())->external_ref)->toBe('winner-ref');
+    }
+
+    $row = HubDocument::query()->sole();
+
+    expect($row->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($row->external_ref)->toBe('winner-ref')
+        ->and($row->error)->toBeNull();
+})->with([
+    'refused' => [fn () => hubError('mapping_failed'), false],
+    'failed' => [fn () => hubError('unexpected_error'), false],
+    'already posted' => [fn () => hubError('document_already_posted', 409, 'CONFLICT'), false],
+    'server error' => [fn () => hubError('upstream_error', 502), false],
+    'interrupted' => [fn () => MockResponse::make()->throw(new RuntimeException('cURL error 28')), false],
+    'rate limit' => [fn () => hubError('rate_limited', 429, 'RATE_LIMIT'), true],
+    'provider disabled' => [fn () => hubError('provider_disabled', 503), true],
+]);
+
+it('does not let a failing attachment overwrite a row posted while it rendered', function (): void {
+    earlierRow(HubDocument::STATUS_UNKNOWN);
+
+    $record = booker()->book(canonicalDocument(), function (): never {
+        HubDocument::query()->update(bookedMeanwhile());
+
+        throw new RuntimeException('template missing');
+    });
+
+    expect($record->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED);
+});
+
+it('keeps a posted row on a ledger without the change columns', function (): void {
+    Schema::table((new HubDocument)->getTable(), function (Blueprint $table): void {
+        $table->dropColumn(HubDocument::CHANGE_COLUMNS);
+    });
+    AccountingChangeRecorder::forgetChangeSupport();
+
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHubWhileRowChanges(bookedMeanwhile(), hubError('mapping_failed'));
+
+    expect(booker()->book(canonicalDocument())->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED);
+});
+
+it('keeps a posted row the bookkeeping only edited', function (): void {
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHubWhileRowChanges([...bookedMeanwhile(), 'accounting_change_action' => 'updated'], hubError('mapping_failed'));
+
+    booker()->book(canonicalDocument());
+
+    expect(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED);
+});
+
+it('lets an answer overwrite a posted row the bookkeeping deleted', function (MockResponse $response, string $status): void {
+    deletedInAccounting();
+    mockHub($response);
+
+    try {
+        booker()->book(canonicalDocument());
+    } catch (BookingTemporarilyUnavailable) {
+    }
+
+    expect(HubDocument::query()->sole()->status)->toBe($status);
+})->with([
+    'refused' => [fn () => hubError('mapping_failed'), HubDocument::STATUS_REJECTED],
+    'server error' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+    'rate limit' => [fn () => hubError('rate_limited', 429), HubDocument::STATUS_UNAVAILABLE],
+]);
+
+it('protects a deleted row again once another attempt has rebooked it', function (): void {
+    deletedInAccounting();
+    mockHubWhileRowChanges([...bookedMeanwhile(), 'accounting_change_action' => null], hubError('mapping_failed'));
+
+    expect(booker()->book(canonicalDocument())->external_ref)->toBe('winner-ref')
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED);
+});
+
+it('keeps an unknown row unknown when the retry decided nothing', function (int $status, string $error, string $category, string $before): void {
+    earlierRow($before);
+    mockHubWhileRowChanges(
+        ['status' => HubDocument::STATUS_UNKNOWN, 'error' => 'connection_interrupted'],
+        hubError($error, $status, $category, ['Retry-After' => '17']),
+    );
+
+    expect(fn () => booker()->book(canonicalDocument()))
+        ->toThrow(fn (BookingTemporarilyUnavailable $e) => expect($e->retryAfter)->toBe(17));
+
+    $row = HubDocument::query()->sole();
+
+    expect($row->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($row->error)->toBe('connection_interrupted');
+})->with([
+    'rate limit' => [429, 'rate_limited', 'RATE_LIMIT'],
+    'rate limit, other category' => [429, 'rate_limited', 'VALIDATION_ERROR'],
+    'provider disabled' => [503, 'provider_disabled', 'SERVER_ERROR'],
+])->with([
+    'loaded as unknown' => HubDocument::STATUS_UNKNOWN,
+    'unknown since loading' => HubDocument::STATUS_FAILED,
+    'unavailable when loaded' => HubDocument::STATUS_UNAVAILABLE,
+]);
+
+it('answers that the attachment failed without touching the unknown row', function (string $before): void {
+    earlierRow($before);
+
+    $record = booker()->book(canonicalDocument(), function (): never {
+        HubDocument::query()->update(['status' => HubDocument::STATUS_UNKNOWN, 'error' => 'connection_interrupted']);
+
+        throw new RuntimeException('template missing');
+    });
+
+    expect($record->status)->toBe(HubDocument::STATUS_FAILED)
+        ->and($record->error)->toBe('attachment_render_failed')
+        ->and(BookingOutcome::from($record)->message)->toBe('template missing');
+
+    $record->save();
+    $record->update(['external_number' => '26800009']);
+    $record->touch();
+
+    $row = HubDocument::query()->sole();
+
+    expect($row->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($row->error)->toBe('connection_interrupted')
+        ->and($row->error_message)->toBeNull()
+        ->and($row->external_number)->toBe('26800009');
+})->with([HubDocument::STATUS_UNKNOWN, HubDocument::STATUS_FAILED]);
+
+it('still lets a real refusal replace an unknown row', function (string $error, int $httpStatus, string $category, string $status): void {
+    earlierRow(HubDocument::STATUS_UNKNOWN);
+    mockHub(hubError($error, $httpStatus, $category));
+
+    booker()->book(canonicalDocument());
+
+    expect(HubDocument::query()->sole()->status)->toBe($status);
+})->with([
+    'validation' => ['validation_error', 422, 'VALIDATION_ERROR', HubDocument::STATUS_FAILED],
+    'mapping' => ['mapping_failed', 422, 'VALIDATION_ERROR', HubDocument::STATUS_REJECTED],
+    'unauthenticated' => ['unauthenticated', 401, 'AUTHENTICATION_ERROR', HubDocument::STATUS_FAILED],
+    'insufficient ability' => ['insufficient_ability', 403, 'AUTHORIZATION_ERROR', HubDocument::STATUS_FAILED],
+]);
+
+it('lets a posting replace whatever the row became meanwhile', function (string $before, array $change): void {
+    $before === HubDocument::STATUS_POSTED ? deletedInAccounting() : earlierRow($before);
+    mockHubWhileRowChanges($change, HubMock::createDocument());
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($record->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($row->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($row->external_ref)->toBe('55555555-5555-4555-8555-555555555555')
+        ->and($row->error)->toBeNull();
+})->with([
+    'unknown' => [HubDocument::STATUS_FAILED, ['status' => HubDocument::STATUS_UNKNOWN, 'error' => 'connection_interrupted']],
+    'refused, loaded without an error' => [HubDocument::STATUS_POSTED, ['status' => HubDocument::STATUS_REJECTED, 'error' => 'mapping_failed']],
+]);
+
+it('writes unknown even when the row it loaded already said the same', function (): void {
+    mockHub(hubError('upstream_error', 502));
+    booker()->book(canonicalDocument());
+
+    mockHubWhileRowChanges(['status' => HubDocument::STATUS_FAILED, 'error' => 'other'], hubError('upstream_error', 502));
+    booker()->book(canonicalDocument());
+
+    $row = HubDocument::query()->sole();
+
+    expect($row->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($row->error)->toBe('upstream_error');
+});
+
+it('returns the posted row when the answer equals what was loaded', function (): void {
+    mockHub(hubError('upstream_error', 502));
+    booker()->book(canonicalDocument());
+
+    mockHubWhileRowChanges(bookedMeanwhile(), hubError('upstream_error', 502));
+
+    expect(booker()->book(canonicalDocument())->status)->toBe(HubDocument::STATUS_POSTED);
+});
+
+it('records the outcome again when the row was removed meanwhile', function (MockResponse $response, string $status): void {
+    $old = earlierRow(HubDocument::STATUS_FAILED, ['party_external_id' => 'company-9']);
+    mockHubWhileRowChanges(null, $response);
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($record->status)->toBe($status)
+        ->and($record->is($row))->toBeTrue()
+        ->and($row->status)->toBe($status)
+        ->and($row->party_external_id)->toBe('company-9')
+        ->and($row->external_id)->toBe($old->external_id);
+})->with([
+    'posted' => [fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+    'unknown' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+]);
+
+it('fires the same model events and keeps the timestamps of a plain save', function (): void {
+    Carbon::setTestNow('2026-12-01 10:00:00');
+    earlierRow(HubDocument::STATUS_UNKNOWN);
+
+    $fired = [];
+
+    foreach (['saving', 'updating', 'updated', 'saved'] as $event) {
+        HubDocument::{$event}(function (HubDocument $row) use ($event, &$fired): void {
+            $fired[] = [$event, $row->getOriginal('status'), $row->status];
+        });
+    }
+
+    Carbon::setTestNow('2026-12-01 10:05:00');
+    mockHub(hubError('mapping_failed'));
+    $record = booker()->book(canonicalDocument());
+
+    expect($fired)->toBe(array_map(
+        fn (string $event): array => [$event, HubDocument::STATUS_UNKNOWN, HubDocument::STATUS_REJECTED],
+        ['saving', 'updating', 'updated', 'saved'],
+    ))
+        ->and($record->isDirty())->toBeFalse()
+        ->and($record->wasChanged('status'))->toBeTrue()
+        ->and($record->refresh()->updated_at->format('H:i'))->toBe('10:05')
+        ->and($record->created_at->format('H:i'))->toBe('10:00');
+
+    $fired = [];
+    Carbon::setTestNow('2026-12-01 10:10:00');
+    $record = booker()->book(canonicalDocument());
+
+    expect(array_column($fired, 0))->toBe(['saving', 'saved'])
+        ->and($record->refresh()->updated_at->format('H:i'))->toBe('10:05');
+});
+
+it('announces no saved row when the guard refused the write', function (): void {
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHubWhileRowChanges(bookedMeanwhile(), hubError('mapping_failed'));
+
+    $fired = [];
+    HubDocument::updated(function () use (&$fired): void {
+        $fired[] = 'updated';
+    });
+    HubDocument::saved(function () use (&$fired): void {
+        $fired[] = 'saved';
+    });
+
+    booker()->book(canonicalDocument());
+
+    expect($fired)->toBe([]);
+});
+
+it('lets a listener veto the write, as a plain save does', function (string $event): void {
+    earlierRow(HubDocument::STATUS_FAILED);
+    HubDocument::{$event}(fn (): bool => false);
+    mockHub(HubMock::createDocument());
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_FAILED);
+})->with(['saving', 'updating']);
+
+/** @param  array<string, mixed>  $overrides */
+function mockHubWhileRowAppears(string $status, MockResponse $response, array $overrides = []): void
+{
+    app(HubConnector::class)->withMockClient(new MockClient([
+        CreateDocumentRequest::class => function () use ($status, $response, $overrides): MockResponse {
+            earlierRow($status, $overrides);
+
+            return $response;
+        },
+    ]));
+}
+
+it('records unknown when the row that won the insert says the document may be sent again', function (string $winner): void {
+    mockHubWhileRowAppears($winner, hubError('upstream_error', 502, 'SERVER_ERROR'));
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($record->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($row->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($row->error)->toBe('upstream_error')
+        ->and($row->category)->toBe('SERVER_ERROR')
+        ->and($row->request_id)->toBe('01JZZ0000000000000000000RQ');
+})->with([HubDocument::STATUS_UNAVAILABLE, HubDocument::STATUS_FAILED, HubDocument::STATUS_REJECTED]);
+
+it('leaves a posted or unknown insert winner alone when its own outcome is unknown', function (string $winner): void {
+    mockHubWhileRowAppears($winner, hubError('upstream_error', 502), ['external_ref' => 'winner-ref', 'error' => 'winner_error']);
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($record->status)->toBe($winner)
+        ->and($record->error)->toBe('winner_error')
+        ->and($row->status)->toBe($winner)
+        ->and($row->external_ref)->toBe('winner-ref')
+        ->and($row->error)->toBe('winner_error');
+})->with([HubDocument::STATUS_POSTED, HubDocument::STATUS_UNKNOWN]);
+
+it('lets a posting replace an insert winner that decided less', function (string $winner): void {
+    mockHubWhileRowAppears($winner, HubMock::createDocument());
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($record->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($row->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($row->external_ref)->toBe('55555555-5555-4555-8555-555555555555')
+        ->and($row->error)->toBeNull();
+})->with([
+    HubDocument::STATUS_UNKNOWN,
+    HubDocument::STATUS_UNAVAILABLE,
+    HubDocument::STATUS_REJECTED,
+]);
+
+it('lets its outcome replace an insert winner the bookkeeping deleted', function (MockResponse $response, string $status): void {
+    mockHubWhileRowAppears(HubDocument::STATUS_POSTED, $response, ['external_ref' => 'old', 'accounting_change_action' => 'deleted']);
+
+    booker()->book(canonicalDocument());
+
+    expect(HubDocument::query()->sole()->status)->toBe($status)
+        ->and(HubDocument::query()->sole()->external_ref)->toBe($status === HubDocument::STATUS_POSTED ? '55555555-5555-4555-8555-555555555555' : 'old');
+})->with([
+    'unknown' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+    'posted' => [fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+]);
+
+it('returns the insert winner unchanged for an outcome that decided less', function (MockResponse $response, string $winner): void {
+    mockHubWhileRowAppears($winner, $response);
+
+    try {
+        booker()->book(canonicalDocument());
+    } catch (BookingTemporarilyUnavailable) {
+    }
+
+    expect(HubDocument::query()->sole()->error)->toBe('earlier_answer');
+})->with([
+    'failed' => [fn () => hubError('unexpected_error')],
+    'rejected' => [fn () => hubError('mapping_failed')],
+    'unavailable' => [fn () => hubError('rate_limited', 429, 'RATE_LIMIT')],
+])->with([HubDocument::STATUS_UNKNOWN, HubDocument::STATUS_UNAVAILABLE]);
+
+it('stores a safe line instead of a gateway body and still reports the raw answer', function (int $status, string $body, string $raw): void {
+    Exceptions::fake();
+    mockHub(MockResponse::make($body, $status));
+
+    $record = booker()->book(canonicalDocument());
+    $line = BookingMessages::line('error.unknown');
+
+    expect($record->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($record->error_message)->toBe($line)
+        ->and(HubDocument::query()->sole()->error_message)->toBe($line)
+        ->and(BookingOutcome::from($record)->message)->toBe($line);
+
+    expect(array_map(fn (Throwable $e): string => $e->getMessage(), Exceptions::reported()))->toContain($raw);
+})->with([500, 502, 408])->with([
+    'html over 64 KB' => [str_repeat('<p>Gateway</p>', 6000), str_repeat('<p>Gateway</p>', 6000)],
+    'invalid utf-8' => ["<p>\xB1\x31\xFF</p>", "<p>\xB1\x31\xFF</p>"],
+    'empty' => ['', 'hub_error'],
+    'json without a code' => ['{"message":"<b>nginx</b>"}', '<b>nginx</b>'],
+    'json with a capitalised phrase for a code' => ['{"error":"Timeout","message":"<b>proxy</b>"}', '<b>proxy</b>'],
+    'json with prose for a code' => ['{"error":"Bad gateway at 10.0.0.1"}', 'Bad gateway at 10.0.0.1'],
+]);
+
+it('keeps a gateway body off a rate-limited row', function (): void {
+    mockHub(MockResponse::make(str_repeat('<p>Slow down</p>', 6000), 429));
+
+    expect(fn () => booker()->book(canonicalDocument()))->toThrow(BookingTemporarilyUnavailable::class);
+
+    expect(HubDocument::query()->sole()->error_message)->toBe(BookingMessages::line('rate_limited'));
+});
+
+it('caps what it stores of any answer without cutting a character in half', function (int $status, string $error, string $stored): void {
+    Exceptions::fake();
+    $message = str_repeat('é€', 40000);
+    mockHub(MockResponse::make(['error' => $error, 'message' => $message, 'category' => str_repeat('C', 400)], $status));
+
+    try {
+        booker()->book(canonicalDocument());
+    } catch (BookingTemporarilyUnavailable) {
+    }
+
+    $row = HubDocument::query()->sole();
+
+    expect($row->status)->toBe($stored)
+        ->and($row->error_message)->toBe(str_repeat('é€', 1000))
+        ->and(mb_strlen($row->category))->toBe(255);
+
+    if ($stored === HubDocument::STATUS_UNKNOWN && $status >= 500) {
+        expect(array_map(fn (Throwable $e): string => $e->getMessage(), Exceptions::reported()))->toContain($message);
+    }
+})->with([
+    'lost answer' => [502, 'upstream_error', HubDocument::STATUS_UNKNOWN],
+    'already posted' => [409, 'document_already_posted', HubDocument::STATUS_UNKNOWN],
+    'rejected' => [422, 'mapping_failed', HubDocument::STATUS_REJECTED],
+    'failed' => [422, 'unexpected_error', HubDocument::STATUS_FAILED],
+    'unavailable' => [503, 'provider_disabled', HubDocument::STATUS_UNAVAILABLE],
+]);
+
+it('caps and cleans the message of anything thrown', function (bool $whileRendering): void {
+    Exceptions::fake();
+    $raw = "a\0b\xFF".str_repeat('é', 70000);
+
+    if ($whileRendering) {
+        $record = booker()->book(canonicalDocument(), fn () => throw new RuntimeException($raw));
+    } else {
+        mockHub(MockResponse::make()->throw(new RuntimeException($raw)));
+        $record = booker()->book(canonicalDocument());
+    }
+
+    expect($record->error_message)->toBe('ab?'.str_repeat('é', 1997))
+        ->and($record->refresh()->error_message)->toBe('ab?'.str_repeat('é', 1997));
+
+    expect(array_map(fn (Throwable $e): string => $e->getMessage(), Exceptions::reported()))->toContain($raw);
+})->with(['interrupted' => false, 'rendering' => true]);
+
+it('keeps gateway text out of every column of an answer without an envelope', function (int $status): void {
+    mockHub(MockResponse::make([
+        'error' => '<h1>Bad gateway</h1>',
+        'message' => '<p>nginx</p>',
+        'category' => '<b>edge</b>',
+        'request_id' => '<i>ray</i>',
+    ], $status));
+
+    try {
+        booker()->book(canonicalDocument());
+    } catch (BookingTemporarilyUnavailable) {
+    }
+
+    $row = HubDocument::query()->sole();
+
+    expect($row->error)->toBe('hub_error')
+        ->and($row->category)->toBeNull()
+        ->and($row->request_id)->toBeNull()
+        ->and($row->error_message)->not->toContain('nginx');
+})->with([502, 408, 429]);
+
+it('keeps a readable trace of an answer without an envelope', function (): void {
+    mockHub(MockResponse::make(['error' => 'Bad gateway', 'category' => 'SERVER_ERROR', 'request_id' => '01J-ray.7'], 502));
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->category)->toBe('SERVER_ERROR')
+        ->and($record->request_id)->toBe('01J-ray.7');
+});
+
+/** @return array<string, int> statement => transaction level it ran at */
+function lockingReads(Closure $book): array
+{
+    $connection = (new HubDocument)->getConnection();
+    $grammar = $connection->getQueryGrammar();
+    $connection->setQueryGrammar(new class($connection) extends SQLiteGrammar
+    {
+        protected function compileLock(QueryBuilder $query, $value): string
+        {
+            return $value === true ? '/* for update */' : '';
+        }
+    });
+
+    $reads = [];
+    DB::listen(function (QueryExecuted $query) use (&$reads): void {
+        if (str_contains($query->sql, '/* for update */')) {
+            $reads[$query->sql] = $query->connection->transactionLevel();
+        }
+    });
+
+    try {
+        $book();
+    } finally {
+        $connection->setQueryGrammar($grammar);
+    }
+
+    return $reads;
+}
+
+it('locks the row it is about to judge, in a transaction on the ledger connection', function (string $before, MockResponse $response): void {
+    $file = $this->temporaryDatabase();
+    $this->useLedgerDatabase($file);
+    $before === 'insert race' ? mockHubWhileRowAppears(HubDocument::STATUS_FAILED, $response) : earlierRow($before);
+    $before === 'insert race' || mockHub($response);
+
+    $reads = lockingReads(fn () => booker()->book(canonicalDocument()));
+
+    expect($reads)->toHaveCount(1)
+        ->and(array_values($reads))->toBe([1])
+        ->and(DB::connection('tenant')->transactionLevel())->toBe(0);
+})->with([HubDocument::STATUS_FAILED, 'insert race'])->with([
+    'unknown' => [fn () => hubError('upstream_error', 502)],
+    'posted' => [fn () => HubMock::createDocument()],
+]);
+
+it('books inside a transaction of the caller', function (Closure $arrange, MockResponse $response, string $status): void {
+    $arrange($response);
+
+    $record = DB::transaction(fn (): HubDocument => booker()->book(canonicalDocument()));
+    $row = HubDocument::query()->sole();
+
+    expect($record->status)->toBe($status)
+        ->and($record->is($row))->toBeTrue()
+        ->and($row->status)->toBe($status)
+        ->and(DB::transactionLevel())->toBe(0);
+})->with([
+    'update' => [function (MockResponse $response): void {
+        earlierRow(HubDocument::STATUS_FAILED);
+        mockHub($response);
+    }],
+    'insert race' => [fn (MockResponse $response) => mockHubWhileRowAppears(HubDocument::STATUS_FAILED, $response)],
+    'removed meanwhile' => [function (MockResponse $response): void {
+        earlierRow(HubDocument::STATUS_FAILED);
+        mockHubWhileRowChanges(null, $response);
+    }],
+])->with([
+    'posted' => [fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+    'unknown' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+]);
+
+it('reads no column a strict ledger without the trace columns lacks', function (Closure $book, string $status): void {
+    Schema::table((new HubDocument)->getTable(), function (Blueprint $table): void {
+        $table->dropColumn(HubDocument::TRACE_COLUMNS);
+    });
+    HubDocument::forgetTraceSupport();
+    HubDocument::preventAccessingMissingAttributes();
+
+    expect($book()->status)->toBe($status);
+})->with([
+    'insert race' => [function (): HubDocument {
+        mockHubWhileRowAppears(HubDocument::STATUS_FAILED, hubError('upstream_error', 502));
+
+        return booker()->book(canonicalDocument());
+    }, HubDocument::STATUS_UNKNOWN],
+    'identity taken by another row' => [function (): HubDocument {
+        earlierRow(HubDocument::STATUS_FAILED);
+        earlierRow(HubDocument::STATUS_FAILED, ['type' => 'credit_note']);
+        mockHub(hubError('upstream_error', 502));
+
+        return booker()->book(canonicalDocument());
+    }, HubDocument::STATUS_UNKNOWN],
+    'overlay' => [function (): HubDocument {
+        earlierRow(HubDocument::STATUS_UNKNOWN);
+
+        return booker()->book(canonicalDocument(), fn () => throw new RuntimeException('template missing'));
+    }, HubDocument::STATUS_FAILED],
+]);
+
+it('reads no change column a strict ledger lacks while judging a posted row', function (bool $insertRace): void {
+    Schema::table((new HubDocument)->getTable(), function (Blueprint $table): void {
+        $table->dropColumn(HubDocument::CHANGE_COLUMNS);
+    });
+    AccountingChangeRecorder::forgetChangeSupport();
+
+    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    {
+        protected function idempotencyKey(HubDocument $record, string $externalId): string
+        {
+            return $externalId;
+        }
+    };
+
+    if ($insertRace) {
+        mockHubWhileRowAppears(HubDocument::STATUS_POSTED, hubError('upstream_error', 502));
+    } else {
+        earlierRow(HubDocument::STATUS_FAILED);
+        mockHubWhileRowChanges(bookedMeanwhile(), hubError('mapping_failed'));
+    }
+
+    HubDocument::preventAccessingMissingAttributes();
+
+    expect($booker->book(canonicalDocument())->status)->toBe(HubDocument::STATUS_POSTED);
+})->with(['update' => false, 'insert race' => true]);
+
+it('leaves the model handed to store() in the state of the stored row', function (?array $change, MockResponse $response, string $status): void {
+    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    {
+        public HubDocument $held;
+
+        protected function store(HubDocument $record, array $document, array $outcome): HubDocument
+        {
+            $this->held = $record;
+
+            return parent::store($record, $document, $outcome);
+        }
+    };
+
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHubWhileRowChanges($change, $response);
+
+    $returned = $booker->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($booker->held)->toBe($returned)
+        ->and($returned->getAttributes())->toEqual($row->getAttributes())
+        ->and($row->status)->toBe($status)
+        ->and($returned->isDirty())->toBeFalse();
+})->with([
+    'guard refused' => [fn () => bookedMeanwhile(), fn () => hubError('mapping_failed'), HubDocument::STATUS_POSTED],
+    'written over a changed row' => [fn () => ['error' => 'other', 'external_number' => '42'], fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+    'removed meanwhile' => [fn () => null, fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+]);
+
+it('carries the warnings on a posting that replaced what it found', function (Closure $arrange): void {
+    $warnings = [['code' => 'relation.created', 'message' => 'Aangemaakt.', 'context' => []]];
+    $arrange(MockResponse::make(['external_ref' => 'ref-1', 'external_number' => '1', 'warnings' => $warnings], 201));
+
+    expect(booker()->book(canonicalDocument())->warnings)->toBe($warnings);
+})->with([
+    'update' => [function (MockResponse $response): void {
+        earlierRow(HubDocument::STATUS_UNKNOWN);
+        mockHub($response);
+    }],
+    'insert race' => [fn (MockResponse $response) => mockHubWhileRowAppears(HubDocument::STATUS_UNKNOWN, $response)],
+    'removed meanwhile' => [function (MockResponse $response): void {
+        earlierRow(HubDocument::STATUS_UNKNOWN);
+        mockHubWhileRowChanges(null, $response);
+    }],
+]);
+
+function arrangeWrite(string $path, MockResponse $response): void
+{
+    if ($path === 'insert race') {
+        mockHubWhileRowAppears(HubDocument::STATUS_FAILED, $response);
+
+        return;
+    }
+
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHub($response);
+}
+
+function bookExpecting(Throwable $failure): void
+{
+    try {
+        booker()->book(canonicalDocument());
+    } catch (Throwable $thrown) {
+        expect($thrown)->toBe($failure);
+
+        return;
+    }
+
+    test()->fail('Expected the listener\'s own exception.');
+}
+
+dataset('write paths', ['update', 'insert race']);
+
+dataset('kept outcomes', [
+    'posted' => [fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+    'unknown' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+]);
+
+it('keeps the outcome when a listener throws after the write, and throws it on', function (string $event, string $path, MockResponse $response, string $status): void {
+    arrangeWrite($path, $response);
+
+    $failure = new RuntimeException('listener broke');
+    $fired = 0;
+    HubDocument::{$event}(function (HubDocument $row) use ($failure, &$fired): void {
+        if (! $row->wasRecentlyCreated) {
+            $fired++;
+
+            throw $failure;
+        }
+    });
+
+    bookExpecting($failure);
+
+    expect(HubDocument::query()->sole()->status)->toBe($status)
+        ->and($fired)->toBe(1)
+        ->and(DB::transactionLevel())->toBe(0);
+})->with(['updated', 'saved'])->with('write paths')->with('kept outcomes');
+
+it('does not mistake a listener\'s unique violation for an identity collision', function (string $event, string $path, MockResponse $response, string $status): void {
+    arrangeWrite($path, $response);
+
+    $failure = new UniqueConstraintViolationException('testing', 'insert into elsewhere', [], new PDOException('UNIQUE constraint failed'));
+    $fired = 0;
+    HubDocument::{$event}(function (HubDocument $row) use ($failure, &$fired): void {
+        if (! $row->wasRecentlyCreated) {
+            $fired++;
+
+            throw $failure;
+        }
+    });
+
+    bookExpecting($failure);
+
+    expect(HubDocument::query()->sole()->status)->toBe($status)
+        ->and($fired)->toBe(1);
+})->with(['updated', 'saved'])->with('write paths')->with('kept outcomes');
+
+it('does not mistake a listener\'s unique violation for a collision on a refusal', function (string $event, string $status): void {
+    arrangeWrite('update', hubError('mapping_failed'));
+
+    $failure = new UniqueConstraintViolationException('testing', 'insert into elsewhere', [], new PDOException('UNIQUE constraint failed'));
+    $fired = 0;
+    HubDocument::{$event}(function () use ($failure, &$fired): void {
+        $fired++;
+
+        throw $failure;
+    });
+
+    bookExpecting($failure);
+
+    expect(HubDocument::query()->sole()->status)->toBe($status)
+        ->and($fired)->toBe(1);
+})->with([
+    'updated' => ['updated', HubDocument::STATUS_REJECTED],
+    'saved' => ['saved', HubDocument::STATUS_REJECTED],
+    'updating' => ['updating', HubDocument::STATUS_FAILED],
+    'saving' => ['saving', HubDocument::STATUS_FAILED],
+]);
+
+it('lets a listener that throws before the write veto it', function (string $event, string $path, bool $staleChanges): void {
+    arrangeWrite($path, HubMock::createDocument());
+
+    $failure = new RuntimeException('not allowed');
+    $listen = fn () => HubDocument::{$event}(function (HubDocument $row) use ($failure): void {
+        if ($row->exists) {
+            throw $failure;
+        }
+    });
+
+    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    {
+        public Closure $before;
+
+        protected function store(HubDocument $record, array $document, array $outcome): HubDocument
+        {
+            ($this->before)($record);
+
+            return parent::store($record, $document, $outcome);
+        }
+    };
+    $booker->before = function (HubDocument $record) use ($listen, $staleChanges): void {
+        if ($staleChanges && $record->exists) {
+            $record->update(['external_number' => 'earlier save']);
+        }
+
+        $listen();
+    };
+
+    $path === 'insert race' && HubDocument::created($listen);
+
+    try {
+        $booker->book(canonicalDocument());
+        $thrown = null;
+    } catch (Throwable $thrown) {
+    }
+
+    expect($thrown)->toBe($failure)
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_FAILED);
+})->with(['saving', 'updating'])->with('write paths')->with(['clean' => false, 'saved before' => true]);
+
+/** @param  Closure(string): bool  $hits */
+function failQueryOnce(Closure $hits, int $times = 1): void
+{
+    $seen = 0;
+    (new HubDocument)->getConnection()->beforeExecuting(function (string $sql) use ($hits, $times, &$seen): void {
+        if ($seen < $times && $hits($sql)) {
+            $seen++;
+
+            throw new PDOException('Deadlock found when trying to get lock; try restarting transaction');
+        }
+    });
+}
+
+it('tries again after a transient lock error', function (string $path, string $statement, int $times, MockResponse $response, string $status): void {
+    arrangeWrite($path, $response);
+    $level = fn (): int => (new HubDocument)->getConnection()->transactionLevel();
+    failQueryOnce(fn (string $sql): bool => $level() === 1 && str_starts_with($sql, $statement), $times);
+
+    $fired = ['updated' => 0, 'saved' => 0];
+    foreach (array_keys($fired) as $event) {
+        HubDocument::{$event}(function (HubDocument $row) use ($event, &$fired): void {
+            $row->wasRecentlyCreated || $fired[$event]++;
+        });
+    }
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->status)->toBe($status)
+        ->and(HubDocument::query()->sole()->status)->toBe($status)
+        ->and($fired)->toBe(['updated' => 1, 'saved' => 1]);
+})->with('write paths')->with(['select', 'update'])->with([1, 2])->with('kept outcomes');
+
+it('gives up after three transient lock errors', function (string $path): void {
+    arrangeWrite($path, HubMock::createDocument());
+    failQueryOnce(fn (string $sql): bool => DB::transactionLevel() === 1 && str_starts_with($sql, 'select'), 3);
+
+    expect(fn () => booker()->book(canonicalDocument()))->toThrow(PDOException::class, 'Deadlock found');
+})->with('write paths');
+
+it('writes once more, quietly, when a listener runs into a lock error', function (string $event, string $path, MockResponse $response, string $status): void {
+    arrangeWrite($path, $response);
+
+    $failure = new PDOException('Deadlock found when trying to get lock');
+    $fired = 0;
+    HubDocument::{$event}(function (HubDocument $row) use ($failure, &$fired): void {
+        if (! $row->wasRecentlyCreated) {
+            $fired++;
+
+            throw $failure;
+        }
+    });
+
+    bookExpecting($failure);
+
+    expect(HubDocument::query()->sole()->status)->toBe($status)
+        ->and($fired)->toBe(1);
+})->with(['updated', 'saved'])->with('write paths')->with('kept outcomes');
+
+it('leaves a dead transaction of the caller alone', function (): void {
+    arrangeWrite('update', HubMock::createDocument());
+
+    $fired = 0;
+    HubDocument::updated(function () use (&$fired): void {
+        $fired++;
+
+        throw new PDOException('Deadlock found when trying to get lock');
+    });
+
+    $updates = 0;
+    DB::listen(function (QueryExecuted $query) use (&$updates): void {
+        $updates += str_starts_with($query->sql, 'update') ? 1 : 0;
+    });
+
+    expect(fn () => DB::transaction(fn () => booker()->book(canonicalDocument())))->toThrow(DeadlockException::class)
+        ->and($fired)->toBe(1)
+        ->and($updates)->toBe(1);
+});
+
+it('reports a second write that fails too and still throws the listener\'s exception', function (string $path): void {
+    Exceptions::fake();
+    arrangeWrite($path, HubMock::createDocument());
+
+    $failure = new RuntimeException('listener broke');
+    $fired = 0;
+    HubDocument::updated(function () use ($failure, &$fired): void {
+        $fired++;
+
+        (new HubDocument)->getConnection()->beforeExecuting(function (string $sql): void {
+            str_starts_with($sql, 'update') && throw new PDOException('disk full');
+        });
+
+        throw $failure;
+    });
+
+    bookExpecting($failure);
+
+    Exceptions::assertReportedCount(1);
+    expect(Exceptions::reported()[0]->getMessage())->toContain('disk full')
+        ->and($fired)->toBe(1)
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_FAILED);
+})->with('write paths');
+
+it('keeps the attributes a subclass set on the record before storing', function (string $path, ?string $error): void {
+    Schema::table((new HubDocument)->getTable(), function (Blueprint $table): void {
+        $table->string('note')->nullable();
+    });
+
+    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    {
+        protected function store(HubDocument $record, array $document, array $outcome): HubDocument
+        {
+            $record->note = 'from the subclass';
+            $record->status = 'draft';
+            $record->error = 'draft';
+
+            return parent::store($record, $document, $outcome);
+        }
+    };
+
+    $response = $error === null ? HubMock::createDocument() : hubError($error, 502);
+
+    if ($path === 'removed meanwhile') {
+        earlierRow(HubDocument::STATUS_FAILED);
+        mockHubWhileRowChanges(null, $response);
+    } else {
+        arrangeWrite($path, $response);
+    }
+
+    if ($path === 'update retried') {
+        failQueryOnce(fn (string $sql): bool => str_starts_with($sql, 'update'));
+    }
+
+    $booker->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($row->note)->toBe($path === 'insert race' ? null : 'from the subclass')
+        ->and($row->status)->toBe($error === null ? HubDocument::STATUS_POSTED : HubDocument::STATUS_UNKNOWN)
+        ->and($row->error)->toBe($error);
+})->with(['update', 'update retried', 'insert race', 'removed meanwhile'])->with(['posted' => null, 'unknown' => 'upstream_error']);
+
+it('lets a created listener update the row that was inserted again', function (): void {
+    earlierRow(HubDocument::STATUS_FAILED, ['external_number' => 'old']);
+    mockHubWhileRowChanges(null, hubError('upstream_error', 502));
+    earlierRow(HubDocument::STATUS_FAILED, ['external_id' => 'other']);
+
+    $originalId = 'unset';
+    HubDocument::creating(function (HubDocument $row) use (&$originalId): void {
+        $originalId = $row->getOriginal('id');
+    });
+    HubDocument::created(function (HubDocument $row): void {
+        HubDocument::withoutEvents(fn () => $row->update(['external_number' => 'from listener']));
+    });
+
+    booker()->book(canonicalDocument());
+
+    expect($originalId)->toBeNull()
+        ->and(HubDocument::query()->sole()->external_number)->toBe('from listener')
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_UNKNOWN);
+});
+
+it('fires no listener again when the commit runs into a lock error', function (string $path, MockResponse $response, string $status): void {
+    arrangeWrite($path, $response);
+    $seen = 0;
+    Event::listen(TransactionCommitting::class, function () use (&$seen): void {
+        if ($seen++ === 0) {
+            throw new PDOException('Deadlock found when trying to get lock');
+        }
+    });
+
+    $fired = [];
+    foreach (['saving', 'updating', 'updated', 'saved'] as $event) {
+        HubDocument::{$event}(function (HubDocument $row) use ($event, &$fired): void {
+            if ($row->exists && ! $row->wasRecentlyCreated) {
+                $fired[] = $event;
+            }
+        });
+    }
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->status)->toBe($status)
+        ->and(HubDocument::query()->sole()->status)->toBe($status)
+        ->and($fired)->toBe(['saving', 'updating', 'updated', 'saved']);
+})->with('write paths')->with('kept outcomes');
+
+it('carries nothing of a failed attempt into a later one', function (): void {
+    earlierRow(HubDocument::STATUS_FAILED, ['external_number' => 'loaded']);
+    mockHubWhileRowChanges(['external_number' => 'first attempt'], hubError('upstream_error', 502));
+
+    $seen = 0;
+    Event::listen(TransactionCommitting::class, function () use (&$seen): void {
+        if ($seen++ === 0) {
+            throw new PDOException('Deadlock found when trying to get lock');
+        }
+    });
+
+    $deleting = false;
+    (new HubDocument)->getConnection()->beforeExecuting(function (string $sql) use (&$seen, &$deleting): void {
+        if ($seen === 1 && ! $deleting && str_starts_with($sql, 'select')) {
+            $deleting = true;
+            HubDocument::query()->toBase()->delete();
+        }
+    });
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($row->external_number)->toBe('loaded')
+        ->and($row->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and($record->is($row))->toBeTrue();
+});
+
+it('tries the quiet write again after a transient lock error', function (string $path): void {
+    arrangeWrite($path, HubMock::createDocument());
+
+    $failure = new RuntimeException('listener broke');
+    HubDocument::updated(function () use ($failure): void {
+        failQueryOnce(fn (string $sql): bool => DB::transactionLevel() === 1 && str_starts_with($sql, 'select'), 2);
+
+        throw $failure;
+    });
+
+    bookExpecting($failure);
+
+    expect(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED);
+})->with('write paths');
+
+it('throws a listener\'s unique violation on when the write also moved the identity', function (string $event): void {
+    earlierRow(HubDocument::STATUS_FAILED, ['type' => 'credit_note']);
+    mockHub(HubMock::createDocument());
+
+    $failure = new UniqueConstraintViolationException('testing', 'insert into elsewhere', [], new PDOException('UNIQUE constraint failed'));
+    HubDocument::{$event}(function () use ($failure): void {
+        throw $failure;
+    });
+
+    bookExpecting($failure);
+
+    expect(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and(HubDocument::query()->sole()->type)->toBe('sales_invoice');
+})->with(['updated', 'saved']);
+
+it('throws that violation on even when the second write fails', function (): void {
+    Exceptions::fake();
+    earlierRow(HubDocument::STATUS_FAILED, ['type' => 'credit_note']);
+    mockHub(HubMock::createDocument());
+
+    $failure = new UniqueConstraintViolationException('testing', 'insert into elsewhere', [], new PDOException('UNIQUE constraint failed'));
+    HubDocument::updated(function () use ($failure): void {
+        (new HubDocument)->getConnection()->beforeExecuting(function (string $sql): void {
+            str_starts_with($sql, 'update') && throw new PDOException('disk full');
+        });
+
+        throw $failure;
+    });
+
+    bookExpecting($failure);
+
+    Exceptions::assertReportedCount(1);
+});
+
+it('leaves the insert winner\'s own columns alone when a listener fills them on the loser', function (string $event, MockResponse $response, string $status): void {
+    Schema::table((new HubDocument)->getTable(), function (Blueprint $table): void {
+        $table->string('note')->nullable();
+    });
+
+    app(HubConnector::class)->withMockClient(new MockClient([
+        CreateDocumentRequest::class => function () use ($response): MockResponse {
+            HubDocument::withoutEvents(fn () => earlierRow(HubDocument::STATUS_FAILED));
+            HubDocument::query()->toBase()->update(['note' => 'from the winner']);
+
+            return $response;
+        },
+    ]));
+
+    HubDocument::{$event}(function (HubDocument $row): void {
+        $row->note ??= 'from the listener';
+    });
+
+    booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($row->note)->toBe('from the winner')
+        ->and($row->status)->toBe($status);
+})->with(['creating', 'saving'])->with('kept outcomes');

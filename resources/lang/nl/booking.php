@@ -23,8 +23,8 @@ return [
     'rate_limited' => 'De boekhouding neemt even geen boekingen aan. Er is niets geboekt; probeer het later nog eens.',
 
     'error' => [
-        // Laatste redmiddel voor een rij zonder bericht — een rij die dit
-        // package niet zelf schreef, want die draagt er altijd één.
+        // Voor een antwoord zonder Hubs envelop, waarvan de tekst van een
+        // gateway komt, en voor een rij zonder bericht.
         'unknown' => 'De boekhouding gaf een onbekende foutmelding.',
     ],
 

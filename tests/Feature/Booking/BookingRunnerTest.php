@@ -98,10 +98,10 @@ it('hands the caller what Hub reported about the relation, on the outcome and in
     expect($resource['booking']['warnings'])->toBe($outcome->warnings);
 });
 
-it('answers 503 when Hub could not be reached, so the caller may retry', function (): void {
+it('answers 503 when Hub has the provider switched off, so the caller may retry', function (): void {
     app(HubConnector::class)->withMockClient(new MockClient([
         CreateDocumentRequest::class => MockResponse::make([
-            'error' => 'upstream_unavailable',
+            'error' => 'provider_disabled',
             'message' => 'Upstream is down.',
             'category' => 'SERVER_ERROR',
         ], 503),
@@ -118,6 +118,30 @@ it('answers 503 when Hub could not be reached, so the caller may retry', functio
 
     expect($record->status)->toBe(HubDocument::STATUS_UNAVAILABLE);
 });
+
+it('asks for a manual check instead of a retry when Hub\'s answer was lost', function (MockResponse $response): void {
+    Event::fake([DocumentBooked::class, DocumentBookingFailed::class]);
+    app(HubConnector::class)->withMockClient(new MockClient([CreateDocumentRequest::class => $response]));
+
+    $outcome = runner(['invoice:inv-1' => sendable()])->bookOne('invoice', 'inv-1');
+    $resource = (new BatchResultResource(new BatchBookingResult('invoice', 'inv-1', $outcome)))->toArray(Request::create('/'));
+
+    expect($outcome->booked)->toBeFalse()
+        ->and($outcome->status)->toBe(422)
+        ->and($outcome->mayRetry())->toBeFalse()
+        ->and($outcome->message)->not->toBe('')
+        ->and($resource['needs_manual_check'])->toBeTrue()
+        ->and($resource['may_retry'])->toBeFalse()
+        ->and($resource['rate_limited'])->toBeFalse()
+        ->and($resource['booking']['status'])->toBe(HubDocument::STATUS_UNKNOWN);
+
+    Event::assertDispatchedTimes(DocumentBookingFailed::class, 1);
+    Event::assertNotDispatched(DocumentBooked::class);
+})->with([
+    'server error' => [fn () => MockResponse::make(['error' => 'upstream_error', 'message' => 'Down.'], 502, ['Retry-After' => '9'])],
+    'empty gateway answer' => [fn () => MockResponse::make('', 504)],
+    'posted before' => [fn () => MockResponse::make(['error' => 'document_already_posted', 'message' => 'Al geboekt.'], 409)],
+]);
 
 it('sends attachments only when asked', function (): void {
     $attachment = ['filename' => 'f.pdf', 'mime_type' => 'application/pdf', 'content' => 'Zm9v'];
@@ -320,11 +344,11 @@ it('marks rate-limited rows in the batch report and leaves booked rows unmarked'
         ->and($limited['message'])->toBe($results[1]->outcome->message);
 });
 
-it('keeps going after an outage, since only a rate limit holds for the rest of the batch', function (): void {
+it('keeps going after an outage, since only a rate limit holds for the rest of the batch', function (string $error, int $status, bool $retry): void {
     $mock = new MockClient([
         HubMock::createDocument(),
         HubMock::createDocument(),
-        MockResponse::make(['error' => 'upstream_unavailable', 'message' => 'Upstream is down.', 'category' => 'SERVER_ERROR'], 503),
+        MockResponse::make(['error' => $error, 'message' => 'Upstream is down.', 'category' => 'SERVER_ERROR'], 503),
         HubMock::createDocument(),
         HubMock::createDocument(),
     ]);
@@ -336,10 +360,15 @@ it('keeps going after an outage, since only a rate limit holds for the rest of t
 
     $mock->assertSentCount(5);
 
-    expect($results[2]->outcome->status)->toBe(503)
+    expect($results[2]->outcome->status)->toBe($status)
+        ->and($results[2]->outcome->mayRetry())->toBe($retry)
+        ->and($results[2]->outcome->needsManualCheck)->toBe(! $retry)
         ->and($results[2]->outcome->rateLimited)->toBeFalse()
         ->and($results[4]->outcome->booked)->toBeTrue();
-});
+})->with([
+    'provider disabled' => ['provider_disabled', 503, true],
+    'answer lost' => ['upstream_unavailable', 422, false],
+]);
 
 it('retries a rate-limited document under the key it was first sent with', function (): void {
     $first = new MockClient([CreateDocumentRequest::class => rateLimited(['Retry-After' => '5'])]);

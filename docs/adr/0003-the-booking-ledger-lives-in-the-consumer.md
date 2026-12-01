@@ -28,7 +28,7 @@ stopped, and cannot tell "never attempted" from "attempted and refused".
 **Some answers decide nothing.** `409 idempotency_request_in_progress`, `429`
 and `5xx` say nothing about the document. Writing a row for those would be a
 lie, and the distinction between "no row" and "a row saying failed" is the whole
-retry policy.
+retry policy. (Amended in 0.35.0 for `5xx` and `429`, see Consequences.)
 
 ## Decision
 
@@ -64,5 +64,15 @@ reads `hub.booking.connection`, which defaults to the consumer's default.
 - Two stores can disagree. If a consumer's ledger is wiped, Hub's idempotency
   window still refuses the resend — which is the correct outcome and the reason
   `document_already_posted` is classified as a refusal rather than an error.
+
+  Amended in 0.35.0: `document_already_posted` and `idempotency_key_reuse` are
+  stored as `unknown`, for a manual check. The refusal says the document may be
+  in the bookkeeping, so it must not read as "fix it and send again". For the
+  same reason a `5xx` other than `provider_disabled`, and a `408`, is `unknown`
+  too: Hub may have posted before its answer was lost. A `429` and
+  `provider_disabled` are stored as `unavailable`. An existing row is
+  judged under a lock, in the transaction that writes it: a non-posted outcome never
+  replaces a posted row that the bookkeeping still holds, and an answer that
+  decided nothing never replaces `unknown`.
 - Nothing in this package may assume the ledger exists on the default
   connection, or that a row exists at all.

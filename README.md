@@ -226,23 +226,32 @@ time ([ADR-0003](docs/adr/0003-the-booking-ledger-lives-in-the-consumer.md)):
 | Hub answered | Ledger | Retry |
 |---|---|---|
 | `201` | `posted` + `external_ref` / `external_number` | never — a correction is a credit note |
-| `document_already_posted`, `idempotency_key_reuse`, `upstream_rejected` | `rejected` | only after fixing the document |
+| `upstream_rejected`, `mapping_failed` | `rejected` | only after fixing the document |
+| `document_already_posted`, `idempotency_key_reuse` | `unknown` | no, check the bookkeeping by hand |
 | any other Hub error | `failed` (reported) | after fixing the cause |
-| `429` / `5xx` | **no row** — throws `BookingTemporarilyUnavailable` | yes, same key |
+| `429`, `provider_disabled` (`5xx`) | `unavailable`, and throws `BookingTemporarilyUnavailable` | yes, same key |
+| any other `5xx`, `408` | `unknown` (reported) | not automatically; check the bookkeeping by hand |
 | `idempotency_request_in_progress`, `document_sync_in_progress` | **no row** — throws `BookingAlreadyInProgress` | yes, once the run in front finishes |
-| transport dropped mid-send | `unknown` | yes, if the document still says the same thing |
+| transport dropped mid-send | `unknown` (reported) | not automatically; check the bookkeeping by hand |
 
 "No row" and "a row saying failed" mean different things to the next run. That
 is the whole retry policy.
 
-An `unknown` row means the send was interrupted and nobody knows whether it
-landed. Offering the same document again, unchanged, is safe and is how such a
-row is resolved: Hub replays the response it stored against that idempotency
-key, and once that has expired its per-connection guard recognises the document
-by content fingerprint and answers `deduplicated` instead of booking it twice.
-Change the content in between and you get `document_already_posted` — also
-correct, because a correction is a credit note. Nothing retries this for you:
-only your app knows the document is unchanged.
+An `unknown` row means nobody knows whether the document landed, and
+`$outcome->needsManualCheck` is true for it. When the answer was lost (a dropped
+send, a `5xx` or a `408`), a person can offer the same document again unchanged:
+Hub replays the response it stored against that idempotency key, and once that
+has expired its per-connection guard recognises the document by content
+fingerprint and answers `deduplicated` instead of booking it twice. Change the
+content in between and you get `document_already_posted`: the row stays
+`unknown`, and a correction is a credit note. Nothing retries this for you: only
+your app knows the document is unchanged.
+
+A later answer never erases what the ledger already knows. Only another posting
+replaces a `posted` row, unless the bookkeeping deleted that document. A `429`,
+a `provider_disabled` or an attachment that fails to render leaves an `unknown`
+row as it is; the caller still gets that answer. If the attachment failed, the
+returned record says `failed` while the stored row stays `unknown`.
 
 ### Retrying under load
 
