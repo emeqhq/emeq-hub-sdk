@@ -12,6 +12,7 @@ use Emeq\HubSdk\Exceptions\HubException;
 use Emeq\HubSdk\Exceptions\MissingConfigurationException;
 use Emeq\HubSdk\Hub;
 use Emeq\HubSdk\Support\HubLocks;
+use Emeq\HubSdk\Webhooks\HubWebhookAction;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Builder;
@@ -165,7 +166,9 @@ class DocumentBooker
             ...HubDocument::clearedAccountingChange(),
         ]);
 
-        $record->warnings = self::parseWarnings($result['warnings'] ?? null);
+        if ($record->external_ref === ($result['external_ref'] ?? null)) {
+            $record->warnings = self::parseWarnings($result['warnings'] ?? null);
+        }
 
         return $record;
     }
@@ -282,7 +285,7 @@ class DocumentBooker
         $status = $outcome['status'] ?? null;
         $renderFailed = ($outcome['error'] ?? null) === 'attachment_render_failed';
         $keeps = [
-            $status === HubDocument::STATUS_POSTED ? null : HubDocument::STATUS_POSTED,
+            HubDocument::STATUS_POSTED,
             $renderFailed || $status === HubDocument::STATUS_UNAVAILABLE ? HubDocument::STATUS_UNKNOWN : null,
         ];
 
@@ -345,7 +348,7 @@ class DocumentBooker
             $target->exists = $current !== null;
             $target->setRawAttributes($current?->getAttributes() ?? Arr::except($base, ['id', 'created_at', 'updated_at']), true);
 
-            if ($current === null || (in_array($target->status, $keeps, true) && ! $this->wasDeletedAfterPosting($target))) {
+            if ($current === null || (in_array($target->status, $keeps, true) && ! $this->resendsDeletion($base, $target))) {
                 return;
             }
 
@@ -380,11 +383,17 @@ class DocumentBooker
         }
     }
 
-    private function wasDeletedAfterPosting(HubDocument $current): bool
+    /** @param  array<string, mixed>  $loaded */
+    private function resendsDeletion(array $loaded, HubDocument $current): bool
     {
+        $entry = $loaded['external_ref'] ?? null;
+
         return $current->status === HubDocument::STATUS_POSTED
             && AccountingChangeRecorder::marksChanges()
-            && $current->wasDeletedFromAccounting();
+            && ($loaded['status'] ?? null) === HubDocument::STATUS_POSTED
+            && ($loaded['accounting_change_action'] ?? null) === HubWebhookAction::DELETED->value
+            && is_string($entry) && $entry !== ''
+            && $current->external_ref === $entry;
     }
 
     protected function mergeWithWinner(HubDocument $mine): HubDocument

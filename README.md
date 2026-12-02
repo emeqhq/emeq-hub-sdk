@@ -202,6 +202,10 @@ $record = app(DocumentBooker::class)->book(
 $outcome = BookingOutcome::from($record);     // booked / refused / needs a human
 ```
 
+Call `book()` outside your own database transaction. On MySQL a caller's
+transaction can deadlock or time out on the ledger's locks and roll back a
+posting; see the 0.35.0 known limits in the changelog.
+
 Mapping stays in your app: what a sales invoice looks like is your data model.
 Throw `Emeq\HubSdk\Exceptions\DocumentNotBookable` from your mapper for
 documents that can never be sent (a draft, a missing party) — nothing is sent

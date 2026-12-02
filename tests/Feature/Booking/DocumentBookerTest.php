@@ -844,6 +844,160 @@ it('protects a deleted row again once another attempt has rebooked it', function
         ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED);
 });
 
+it('keeps a row posted meanwhile and its change mark against a late answer', function (Closure $before, array $mark, MockResponse $response, bool $throws): void {
+    $before();
+    mockHubWhileRowChanges([...bookedMeanwhile(), ...$mark], $response);
+
+    if ($throws) {
+        expect(fn () => booker()->book(canonicalDocument()))->toThrow(BookingTemporarilyUnavailable::class);
+    } else {
+        $record = booker()->book(canonicalDocument());
+
+        expect($record->status)->toBe(HubDocument::STATUS_POSTED)
+            ->and($record->external_ref)->toBe('winner-ref')
+            ->and($record->accounting_change_action)->toBe($mark['accounting_change_action'])
+            ->and($record->accounting_change_event_id)->toBe($mark['accounting_change_event_id']);
+    }
+
+    $row = HubDocument::query()->sole();
+
+    expect($row->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($row->external_ref)->toBe('winner-ref')
+        ->and($row->error)->toBeNull()
+        ->and($row->accounting_changed_at?->format('Y-m-d H:i:s'))->toBe('2026-08-18 15:00:00')
+        ->and($row->accounting_change_action)->toBe($mark['accounting_change_action'])
+        ->and($row->accounting_change_event_id)->toBe($mark['accounting_change_event_id']);
+})->with([
+    'loaded as failed' => [fn () => earlierRow(HubDocument::STATUS_FAILED)],
+    'loaded after an earlier deletion' => [fn () => deletedInAccounting()],
+    'loaded after an earlier deletion without event id' => [fn () => deletedInAccounting(['accounting_change_event_id' => null])],
+    'loaded as failed with the same deletion' => [fn () => earlierRow(HubDocument::STATUS_FAILED, [
+        'accounting_changed_at' => '2026-08-18 15:00:00',
+        'accounting_change_action' => 'deleted',
+        'accounting_change_event_id' => 'evt-del-2',
+    ])],
+])->with([
+    'deleted' => [['accounting_changed_at' => '2026-08-18 15:00:00', 'accounting_change_action' => 'deleted', 'accounting_change_event_id' => 'evt-del-2']],
+    'deleted without event id' => [['accounting_changed_at' => '2026-08-18 15:00:00', 'accounting_change_action' => 'deleted', 'accounting_change_event_id' => null]],
+    'updated' => [['accounting_changed_at' => '2026-08-18 15:00:00', 'accounting_change_action' => 'updated', 'accounting_change_event_id' => 'evt-upd-2']],
+])->with([
+    'posted' => [fn () => HubMock::createDocument(), false],
+    'unknown' => [fn () => hubError('upstream_error', 502), false],
+    'failed' => [fn () => hubError('unexpected_error'), false],
+    'unavailable' => [fn () => hubError('rate_limited', 429, 'RATE_LIMIT'), true],
+]);
+
+it('lets the re-send of a deletion replace that deleted row', function (?string $eventId, MockResponse $response, string $status): void {
+    deletedInAccounting(['accounting_change_event_id' => $eventId]);
+    mockHub($response);
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($record->status)->toBe($status)
+        ->and($row->status)->toBe($status)
+        ->and($row->external_ref)->toBe($status === HubDocument::STATUS_POSTED ? '55555555-5555-4555-8555-555555555555' : '11111111-1111-4111-8111-111111111111')
+        ->and($row->accounting_change_action)->toBe($status === HubDocument::STATUS_POSTED ? null : 'deleted');
+})->with([
+    'with event id' => 'evt-del-1',
+    'without event id' => null,
+])->with([
+    'posted' => [fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+    'unknown' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+    'failed' => [fn () => hubError('unexpected_error'), HubDocument::STATUS_FAILED],
+]);
+
+it('writes the re-send of a deletion when the same entry changed again during the send', function (string $action, MockResponse $response, string $status): void {
+    deletedInAccounting();
+    mockHubWhileRowChanges([
+        'accounting_changed_at' => '2026-08-18 15:00:00',
+        'accounting_change_action' => $action,
+        'accounting_change_event_id' => 'evt-2',
+    ], $response);
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+    $posted = $status === HubDocument::STATUS_POSTED;
+
+    expect($record->status)->toBe($status)
+        ->and($row->status)->toBe($status)
+        ->and($row->external_ref)->toBe($posted ? '55555555-5555-4555-8555-555555555555' : '11111111-1111-4111-8111-111111111111')
+        ->and($row->accounting_change_event_id)->toBe($posted ? null : 'evt-2');
+})->with(['deleted', 'updated'])->with([
+    'posted' => [fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+    'unknown' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
+    'failed' => [fn () => hubError('unexpected_error'), HubDocument::STATUS_FAILED],
+    '503' => [fn () => hubError('upstream_unavailable', 503, 'SERVER_ERROR'), HubDocument::STATUS_UNKNOWN],
+]);
+
+it('takes the entry only from a row it loaded as posted', function (): void {
+    deletedInAccounting(['status' => HubDocument::STATUS_FAILED, 'error' => 'earlier_answer']);
+    mockHubWhileRowChanges(['status' => HubDocument::STATUS_POSTED, 'error' => null], hubError('unexpected_error'));
+
+    expect(booker()->book(canonicalDocument())->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_POSTED);
+});
+
+it('keeps an unknown row on the deleted entry unknown when the re-send decided nothing', function (): void {
+    deletedInAccounting();
+    mockHubWhileRowChanges(['status' => HubDocument::STATUS_UNKNOWN, 'error' => 'connection_interrupted'], hubError('rate_limited', 429, 'RATE_LIMIT'));
+
+    expect(fn () => booker()->book(canonicalDocument()))->toThrow(BookingTemporarilyUnavailable::class);
+
+    expect(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and(HubDocument::query()->sole()->error)->toBe('connection_interrupted');
+});
+
+it('never takes a deleted row without an entry for its own re-send', function (?string $externalRef): void {
+    deletedInAccounting(['external_ref' => $externalRef]);
+    mockHub(HubMock::createDocument());
+
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
+
+    expect($record->external_ref)->toBe($externalRef)
+        ->and($record->warnings)->toBe([])
+        ->and($row->external_ref)->toBe($externalRef)
+        ->and($row->accounting_change_action)->toBe('deleted');
+})->with(['null' => null, 'empty' => '']);
+
+it('puts the warnings of its answer only on the entry that answer booked', function (): void {
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHubWhileRowChanges(bookedMeanwhile(), MockResponse::make([
+        'external_ref' => 'ref-1',
+        'external_number' => '1',
+        'warnings' => [['code' => 'relation.created', 'message' => 'Aangemaakt.', 'context' => []]],
+    ], 201));
+
+    $record = booker()->book(canonicalDocument());
+
+    expect($record->external_ref)->toBe('winner-ref')
+        ->and($record->warnings)->toBe([]);
+});
+
+it('keeps an unknown re-send of a deletion unknown when the retry decided nothing', function (): void {
+    deletedInAccounting(['status' => HubDocument::STATUS_UNKNOWN, 'error' => 'connection_interrupted']);
+    mockHub(hubError('rate_limited', 429, 'RATE_LIMIT'));
+
+    expect(fn () => booker()->book(canonicalDocument()))->toThrow(BookingTemporarilyUnavailable::class);
+
+    expect(HubDocument::query()->sole()->status)->toBe(HubDocument::STATUS_UNKNOWN)
+        ->and(HubDocument::query()->sole()->error)->toBe('connection_interrupted');
+});
+
+it('keeps a row posted meanwhile against a late posting on a ledger without the change columns', function (): void {
+    Schema::table((new HubDocument)->getTable(), function (Blueprint $table): void {
+        $table->dropColumn(HubDocument::CHANGE_COLUMNS);
+    });
+    AccountingChangeRecorder::forgetChangeSupport();
+
+    earlierRow(HubDocument::STATUS_FAILED);
+    mockHubWhileRowChanges(bookedMeanwhile(), HubMock::createDocument());
+
+    expect(booker()->book(canonicalDocument())->external_ref)->toBe('winner-ref')
+        ->and(HubDocument::query()->sole()->external_ref)->toBe('winner-ref');
+});
+
 it('keeps an unknown row unknown when the retry decided nothing', function (int $status, string $error, string $category, string $before): void {
     earlierRow($before);
     mockHubWhileRowChanges(
@@ -1077,17 +1231,40 @@ it('lets a posting replace an insert winner that decided less', function (string
     HubDocument::STATUS_REJECTED,
 ]);
 
-it('lets its outcome replace an insert winner the bookkeeping deleted', function (MockResponse $response, string $status): void {
-    mockHubWhileRowAppears(HubDocument::STATUS_POSTED, $response, ['external_ref' => 'old', 'accounting_change_action' => 'deleted']);
+it('keeps a posted insert winner and its change mark, whatever its own outcome', function (string $action, MockResponse $response): void {
+    mockHubWhileRowAppears(HubDocument::STATUS_POSTED, $response, [
+        'external_ref' => 'old',
+        'accounting_changed_at' => '2026-08-18 15:00:00',
+        'accounting_change_action' => $action,
+        'accounting_change_event_id' => 'evt-2',
+    ]);
 
-    booker()->book(canonicalDocument());
+    $record = booker()->book(canonicalDocument());
+    $row = HubDocument::query()->sole();
 
-    expect(HubDocument::query()->sole()->status)->toBe($status)
-        ->and(HubDocument::query()->sole()->external_ref)->toBe($status === HubDocument::STATUS_POSTED ? '55555555-5555-4555-8555-555555555555' : 'old');
-})->with([
-    'unknown' => [fn () => hubError('upstream_error', 502), HubDocument::STATUS_UNKNOWN],
-    'posted' => [fn () => HubMock::createDocument(), HubDocument::STATUS_POSTED],
+    expect($record->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($record->external_ref)->toBe('old')
+        ->and($record->accounting_change_action)->toBe($action)
+        ->and($row->status)->toBe(HubDocument::STATUS_POSTED)
+        ->and($row->external_ref)->toBe('old')
+        ->and($row->accounting_change_action)->toBe($action)
+        ->and($row->accounting_change_event_id)->toBe('evt-2');
+})->with(['deleted', 'updated'])->with([
+    'unknown' => [fn () => hubError('upstream_error', 502)],
+    'posted' => [fn () => HubMock::createDocument()],
 ]);
+
+it('keeps a posted insert winner against a posting on a ledger without the change columns', function (): void {
+    Schema::table((new HubDocument)->getTable(), function (Blueprint $table): void {
+        $table->dropColumn(HubDocument::CHANGE_COLUMNS);
+    });
+    AccountingChangeRecorder::forgetChangeSupport();
+
+    mockHubWhileRowAppears(HubDocument::STATUS_POSTED, HubMock::createDocument(), ['external_ref' => 'old']);
+
+    expect(booker()->book(canonicalDocument())->external_ref)->toBe('old')
+        ->and(HubDocument::query()->sole()->external_ref)->toBe('old');
+});
 
 it('returns the insert winner unchanged for an outcome that decided less', function (MockResponse $response, string $winner): void {
     mockHubWhileRowAppears($winner, $response);

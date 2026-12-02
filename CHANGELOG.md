@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.35.0] — 2026-12-01
+## [0.35.0] — 2026-12-02
 
 ### Changed
 
@@ -47,9 +47,14 @@
 ### Fixed
 
 - **A late answer no longer overwrites a posted row.** The row
-  is judged as it is at that moment, under a lock. Only a posting
-  replaces a posted row, unless the bookkeeping deleted the document. When the
-  row was posted meanwhile, `book()` returns that row.
+  is judged as it is at that moment, under a lock. A posted row is kept with
+  its change marks and `book()` returns it, also when the late answer is a
+  posting. The one exception is the re-send of a document the bookkeeping
+  deleted: when this attempt loaded the row as posted and deleted, and the row
+  is still posted on that same `external_ref`, the outcome replaces it. A newer
+  change mark on that entry does not stop the re-send. A row without an
+  `external_ref` is never replaced, and `warnings` are only set on the record
+  when it carries the `external_ref` of this attempt's answer.
 - **An unknown row stays unknown after a `429`, a `provider_disabled` or an
   attachment that fails to render.** The first two still throw with
   `retryAfter`. The last returns a record that says `attachment_render_failed`
@@ -58,9 +63,9 @@
   does.
 - **An unknown outcome survives the insert race.** It now replaces a winner that
   is unavailable, failed or rejected; before, the winner was returned and the
-  outcome was lost. A posted or unknown winner stays, and a posting also
-  replaces a winner the bookkeeping deleted. The merge does not write your own
-  columns on the winner.
+  outcome was lost. A posted or unknown winner stays, and a posted winner
+  keeps its change marks, also against a posting. The merge does not write
+  your own columns on the winner.
 - **A gateway page no longer ends up in `error_message`.** A `5xx`, `408` or
   `429` without Hub's error code stores a line from `hub::booking` instead, with
   `hub_error` as `error`. A `category` or `request_id` that is not a plain token
@@ -72,6 +77,22 @@
   before the send. A row that was removed meanwhile is inserted again instead of
   losing the outcome. After a normal update the model handed to `store()`
   carries the stored state.
+
+### Known limits
+
+- **Do not call `book()` inside your own database transaction.** On MySQL three
+  cases can lose a posting there:
+  - Two first inserts in callers' transactions can deadlock, and one posting is
+    rolled back. Seen at READ COMMITTED.
+  - Inserting a removed row again holds a gap lock until the caller commits. A
+    first insert of another document can then time out and lose its posting.
+    Seen at READ COMMITTED and REPEATABLE READ.
+  - A listener that writes another row can cause a deadlock that rolls back a
+    posting. `book()` then throws `DeadlockException`.
+- **MySQL and PostgreSQL:** a change mark written while a posting is not yet
+  committed can be missed, because the recorder reads the last committed state.
+- **A write that keeps failing:** `book()` throws the database exception and
+  the row keeps its earlier status, as in v0.34.0.
 
 ## [0.34.0] — 2026-10-29
 
