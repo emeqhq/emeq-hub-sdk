@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.36.0] — 2026-12-09
+
+### Added
+
+- **`Accounting::openItems(array $externalIds, ?string $accountId = null)`**
+  reads `GET /v1/accounting/open-items` and returns one row per booked
+  document: `external_id`, `type`, `entry_number`, `status` (`found`,
+  `no_terms_found`, `no_entry_number`, `not_found` or `error`) and `terms`
+  with each payment term's `status` (`open`, `selected`, `processed`,
+  `matched`), `amount`, `currency`, `due_date`, `closed_on` and `journal`.
+  It is for analysis and manual checks. Do not derive a paid flag from it:
+  the consumer stays the source of paid and unpaid. Requires Hub with
+  emeqhq/emeq-hub#220.
+
 ## [0.35.0] — 2026-12-02
 
 ### Changed

@@ -133,6 +133,18 @@ class Accounting extends Resource
         return $this->json($response->json());
     }
 
+    /**
+     * @param  list<string>  $externalIds
+     * @return list<array<string, mixed>>
+     */
+    public function openItems(array $externalIds, ?string $accountId = null): array
+    {
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->json($this->send('/accounting/open-items', ['external_ids' => $externalIds], $accountId))['data'] ?? [];
+
+        return $rows;
+    }
+
     /** @param  array<string, mixed>  $query */
     private function getList(string $path, array $query, ?string $accountId): AccountingPage
     {

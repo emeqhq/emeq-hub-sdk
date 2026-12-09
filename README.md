@@ -524,6 +524,7 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 | `Hub::accounting()->deleteDocument($externalId, $type)` | `DELETE /v1/accounting/documents/{external_id}` (`accounting:write`) |
 | `Hub::accounting()->documents(...)` | `GET /v1/accounting/documents` |
 | `Hub::accounting()->bankStatements(...)` | `GET /v1/accounting/bank-statements` |
+| `Hub::accounting()->openItems($externalIds)` | `GET /v1/accounting/open-items` (1 to 100 ids; payment terms for analysis, never a paid flag) |
 | `Hub::accounting()->ledgerAccounts(...)` | `GET /v1/accounting/ledger-accounts` |
 | `Hub::accounting()->taxCodes(...)` | `GET /v1/accounting/tax-codes` |
 | `Hub::accounting()->customers(...)` | `GET /v1/accounting/customers` |

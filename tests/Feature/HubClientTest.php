@@ -484,3 +484,20 @@ it('leaves the upstream fields empty when hub omits or mistypes them', function 
             ->and($e->upstreamStatus)->toBeNull();
     }
 });
+
+it('reads open items for a batch of external ids', function (): void {
+    $rows = [['external_id' => 'exp-1', 'type' => 'expense', 'entry_number' => '26100001', 'status' => 'found', 'terms' => [['status' => 'matched']]]];
+    $mock = new MockClient([
+        GetAccountingRequest::class => MockResponse::make(['data' => $rows], 200),
+    ]);
+
+    app(HubConnector::class)->withMockClient($mock);
+
+    expect(app(Hub::class)->accounting()->openItems(['exp-1', 'exp-2'], 'tenant-1'))->toBe($rows);
+
+    $mock->assertSent(function (GetAccountingRequest $request): bool {
+        return $request->resolveEndpoint() === '/accounting/open-items'
+            && $request->query()->all() === ['external_ids' => ['exp-1', 'exp-2']]
+            && $request->headers()->get('X-Account-Id') === 'tenant-1';
+    });
+});
