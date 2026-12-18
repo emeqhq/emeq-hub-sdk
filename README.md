@@ -96,10 +96,12 @@ named something else (`tenant.auth`), set `hub.routes.allow_unauthenticated` to
 | Method | Path | Action |
 |---|---|---|
 | `GET` | `/{prefix}/integrations` | optional: list providers + status |
-| `POST` | `/{prefix}/integrations/connect-session` | mint Hub hosted `/connect` URL |
+| `POST` | `/{prefix}/integrations/connect-session` | mint Hub hosted `/connect` URL; optional body `provider` |
 
 **Recommended UX:** one button that `POST`s `connect-session` and redirects to
-`url`. Users manage every provider (connect / disconnect / status) on Hub —
+`url`. To open the page at one provider, send `{"provider": "microsoft"}`. Hub
+checks that the consumer can connect it and answers 422 otherwise; the route
+itself only checks that it is a string of at most 64 characters. Users manage every provider (connect / disconnect / status) on Hub —
 do not re-implement per-provider OAuth in your app. Use `Hub::oauth()` /
 `Hub::connections()` only for server-side automation.
 
@@ -514,7 +516,7 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 |---|---|
 | `Hub::accounts()->create(...)` | `POST /v1/accounts` |
 | `Hub::integrations()->list(...)` | `GET /v1/integrations` |
-| `Hub::connectSessions()->create(...)` | `POST /v1/connect-sessions` |
+| `Hub::connectSessions()->create(...)` | `POST /v1/connect-sessions` (`provider:` opens the page at one provider) |
 | `Hub::oauth()->init($provider, ...)` | `POST /v1/oauth/{provider}/init` |
 | `Hub::connections()->create($accountId, $provider)` | `POST /v1/connections` |
 | `Hub::connections()->get($id)` | `GET /v1/connections/{id}` |
@@ -729,9 +731,12 @@ code, so never generate a new one on retry.
 ### Sending mail through Microsoft 365
 
 `sendMail()` sends from the account's connected mailbox. The `$message` array is
-Hub's body as is: `to` (required), `cc`, `bcc`, `from`, `subject`,
+Hub's body as is: `to` (required), `cc`, `bcc`, `reply_to`, `from`, `subject`,
 `body.content_type` (`html` or `text`), `body.content`, `save_to_sent_items` and
-`attachments[]` with `name`, `content_type` and base64 `content`. A `202` returns
+`attachments[]` with `name`, `content_type` and base64 `content`. `to`, `cc` and
+`bcc` are lists of addresses. `reply_to` is a list where each item is an address
+string or `['address' => ..., 'name' => ...]` with an optional name; leave it out
+and replies go to the sender. A `202` returns
 Hub's `request_id`. Microsoft accepted the mail then; that does not prove
 delivery.
 

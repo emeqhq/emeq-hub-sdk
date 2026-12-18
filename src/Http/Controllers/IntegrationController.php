@@ -47,14 +47,15 @@ class IntegrationController extends Controller
     /**
      * Mint Hub's hosted connect handoff page URL.
      *
-     * Deliberately reads no input from the request body or query: the account
-     * comes from ResolvesAccountId, the return path from config, and categories,
-     * mode and actor from ResolvesConnectSessionContext when bound. The request
-     * is here for the app's own scheme + host and the authenticated user, nothing
-     * else — which is why there is no FormRequest.
+     * The only input read from the request is an optional `provider`, which
+     * opens the page at that provider; Hub decides whether it is connectable.
+     * The account comes from ResolvesAccountId, the return path from config, and
+     * categories, mode and actor from ResolvesConnectSessionContext when bound.
      */
     public function connectSession(Request $request): JsonResponse
     {
+        $validated = $request->validate(['provider' => 'nullable|string|max:64']);
+
         try {
             $externalId = $this->accountId();
             $returnUrl = OAuthReturnUrl::fromConfigPath(
@@ -69,6 +70,7 @@ class IntegrationController extends Controller
                 categories: $context['categories'] ?? null,
                 mode: $context['mode'] ?? null,
                 actor: $context['actor'] ?? null,
+                provider: $validated['provider'] ?? null,
             );
 
             return response()->json($this->connectSessionResponse($session));

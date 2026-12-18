@@ -391,6 +391,20 @@ it('leaves categories, mode and actor out of a connect session when not given', 
     ]);
 });
 
+it('sends the provider on a connect session when given', function (): void {
+    $mock = new MockClient([
+        CreateConnectSessionRequest::class => MockResponse::make(['url' => 'https://hub.example.test/connect'], 200),
+    ]);
+    app(HubConnector::class)->withMockClient($mock);
+
+    app(Hub::class)->connectSessions()->create(accountExternalId: 'tenant-1', provider: 'microsoft');
+
+    $mock->assertSent(fn (CreateConnectSessionRequest $request): bool => $request->body()->all() === [
+        'account_external_id' => 'tenant-1',
+        'provider' => 'microsoft',
+    ]);
+});
+
 it('deletes a booked document by type and external id', function (): void {
     $mock = new MockClient([
         DeleteDocumentRequest::class => MockResponse::make('', 204),

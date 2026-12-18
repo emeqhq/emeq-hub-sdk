@@ -1,6 +1,24 @@
 # Changelog
 
-## [Unreleased]
+## [0.38.0] — 2026-12-18
+
+### Added
+
+- **`ConnectSessions::create(..., ?string $provider = null)`** sends `provider`
+  on `POST /v1/connect-sessions`, so the Hub page opens at that provider (for
+  example `microsoft`, `exact` or `extraction`). Without it the body is
+  unchanged. Hub answers 422 for a provider the consumer cannot connect; the SDK
+  does not check it. Requires Hub with emeqhq/emeq-hub#233.
+- **`POST /{prefix}/integrations/connect-session`** takes an optional
+  `provider` in the body (`nullable|string|max:64`) and passes it to
+  `ConnectSessions::create()`. Without it the Hub request is unchanged.
+
+### Documentation
+
+- README: `Microsoft::sendMail()` documents `reply_to`, a list of address
+  strings or `['address' => ..., 'name' => ...]` items (emeqhq/emeq-hub#235).
+
+## [0.37.0] — 2026-12-18
 
 ### Added
 

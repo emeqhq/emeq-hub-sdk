@@ -21,6 +21,7 @@ class ConnectSessions extends Resource
         ?array $categories = null,
         ?string $mode = null,
         ?array $actor = null,
+        ?string $provider = null,
     ): array {
         $accountExternalId = $this->resolveAccountId($accountExternalId);
 
@@ -31,6 +32,7 @@ class ConnectSessions extends Resource
             categories: $categories,
             mode: $mode,
             actor: $actor,
+            provider: $provider,
         ));
 
         return $this->json($response->json());

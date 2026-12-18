@@ -137,6 +137,39 @@ describe('with account resolver', function (): void {
         });
     });
 
+    it('connect-session passes the requested provider through to Hub', function (): void {
+        $mock = new MockClient([
+            CreateConnectSessionRequest::class => MockResponse::make(['url' => 'https://hub.example.test/connect'], 200),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $this->postJson('/api/integrations/connect-session', ['provider' => 'microsoft'])->assertOk();
+
+        $mock->assertSent(function (Request $request): bool {
+            if (! $request instanceof CreateConnectSessionRequest) {
+                return false;
+            }
+
+            return ($request->body()->all()['provider'] ?? null) === 'microsoft';
+        });
+    });
+
+    it('connect-session rejects a malformed provider without calling Hub', function (mixed $provider): void {
+        $mock = new MockClient([
+            CreateConnectSessionRequest::class => MockResponse::make(['url' => 'https://hub.example.test/connect'], 200),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $this->postJson('/api/integrations/connect-session', ['provider' => $provider])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('provider');
+
+        $mock->assertNothingSent();
+    })->with([
+        'too long' => [str_repeat('a', 65)],
+        'not a string' => [['microsoft']],
+    ]);
+
     it('connect-session answers 403 when the context resolver denies the user', function (): void {
         $this->app->bind(ResolvesConnectSessionContext::class, fn (): ResolvesConnectSessionContext => new class implements ResolvesConnectSessionContext
         {

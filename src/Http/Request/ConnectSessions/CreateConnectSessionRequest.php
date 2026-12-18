@@ -27,6 +27,7 @@ class CreateConnectSessionRequest extends Request implements HasBody
         private readonly ?array $categories = null,
         private readonly ?string $mode = null,
         private readonly ?array $actor = null,
+        private readonly ?string $provider = null,
     ) {}
 
     public function resolveEndpoint(): string
@@ -57,6 +58,10 @@ class CreateConnectSessionRequest extends Request implements HasBody
 
         if ($this->actor !== null) {
             $body['actor'] = $this->actor;
+        }
+
+        if ($this->provider !== null) {
+            $body['provider'] = $this->provider;
         }
 
         return $body;
