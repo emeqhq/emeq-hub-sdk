@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`Microsoft::sendMail(array $message, string $idempotencyKey, ?string $accountId = null)`**
+  sends `POST /v1/microsoft/mail/send` with `X-Account-Id` and the caller's
+  `Idempotency-Key`, and returns Hub's `request_id` from the `202`. Errors use
+  the existing mapping: `mailbox_not_enabled` (422) is a `ValidationException`,
+  `send_as_denied` (403) an `AuthorizationException`, `attachment_too_large`
+  (413) also a `ValidationException`, `provider_disabled` (503) a
+  `ServerException`; tell them apart by `error`.
+  The SDK does not retry a send. `HubMock::microsoft()`,
+  `HubMock::microsoftMailSent()` and `HubMock::microsoftMailboxNotEnabled()`
+  fake it. Requires Hub at `96d32e0` or later.
+
 ## [0.36.0] — 2026-12-09
 
 ### Added

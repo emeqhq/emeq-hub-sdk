@@ -543,6 +543,7 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 | `Hub::extraction()->runText($profile, $version, $text, $idempotencyKey)` | `POST /v1/extraction/runs` |
 | `Hub::extraction()->runFile($profile, $version, $contents, $filename, $idempotencyKey)` | `POST /v1/extraction/runs` (multipart) |
 | `Hub::extraction()->getRun($runId)` | `GET /v1/extraction/runs/{run}` |
+| `Hub::microsoft()->sendMail($message, $idempotencyKey)` | `POST /v1/microsoft/mail/send` (`microsoft:write`; returns Hub's `request_id`) |
 
 `$provider` is a free string (Hub discovery `key`) — no SDK allowlist.
 Account context uses `X-Account-Id` / `account_external_id` from
@@ -725,6 +726,35 @@ re-sending *the same key* is safe. It answers `PurchaseInFlight` instead of
 buying twice. Sending a **fresh** key after such a failure is what buys a second
 code, so never generate a new one on retry.
 
+### Sending mail through Microsoft 365
+
+`sendMail()` sends from the account's connected mailbox. The `$message` array is
+Hub's body as is: `to` (required), `cc`, `bcc`, `from`, `subject`,
+`body.content_type` (`html` or `text`), `body.content`, `save_to_sent_items` and
+`attachments[]` with `name`, `content_type` and base64 `content`. A `202` returns
+Hub's `request_id`. Microsoft accepted the mail then; that does not prove
+delivery.
+
+As with a purchase, you pass the `Idempotency-Key`, derived from your own message
+id. Hub keeps it for 24 hours and replays the first answer for the same key.
+
+| HTTP | `error` | Exception |
+|---|---|---|
+| 422 | `mailbox_not_enabled` | `ValidationException` |
+| 403 | `send_as_denied` | `AuthorizationException` |
+| 413 | `attachment_too_large` | `ValidationException` |
+| 409 | `reconnect_required` | `HubException` |
+| 429 | `upstream_rate_limited` | `RateLimitException` |
+| 503 | `provider_disabled`, `upstream_error`, `upstream_timeout` | `ServerException` |
+
+Branch on `$e->error`, not on the class: `mailbox_not_enabled`,
+`attachment_too_large` and a field error on the body (`validation_error`) are all
+a `ValidationException`. `reconnect_required` means the connection has to be made
+again; re-sending does not help. On `upstream_rate_limited`, wait out
+`$e->retryAfter` and send again with the same key. The SDK never retries a send
+itself. After `upstream_error` or `upstream_timeout` the mail may already be out;
+only re-send with the same key.
+
 ### What the BFF routes answer
 
 The opt-in routes never pass a Hub status code through to the browser. A Hub 401
@@ -869,6 +899,16 @@ Extraction has its own map too, with the connection create included:
 
 ```php
 MockClient::global(HubMock::extraction());
+```
+
+Microsoft mail has its own map. `microsoftMailboxNotEnabled()` follows the `422`
+envelope a mailbox without Exchange Online gets; its body is built from Hub's
+error mapper, not captured from a live send:
+
+```php
+MockClient::global(HubMock::microsoft()); // sendMail() answers 202
+
+MockClient::global(['*/v1/microsoft/mail/send' => HubMock::microsoftMailboxNotEnabled()]);
 ```
 
 ### Testing inbound webhooks

@@ -134,6 +134,16 @@ final class HubMock
         return MockResponse::make(self::fixture('connection'), 201);
     }
 
+    public static function microsoftMailSent(): MockResponse
+    {
+        return MockResponse::make(self::fixture('microsoft-mail-sent'), 202);
+    }
+
+    public static function microsoftMailboxNotEnabled(): MockResponse
+    {
+        return MockResponse::make(self::fixture('microsoft-mailbox-not-enabled'), 422);
+    }
+
     /** @return array<string, MockResponse> */
     public static function itheorie(): array
     {
@@ -154,6 +164,14 @@ final class HubMock
             '*/v1/extraction/profiles/*' => self::extractionProfileVersion(),
             '*/v1/extraction/runs' => self::extractionRun(),
             '*/v1/extraction/runs/*' => self::extractionRunShow(),
+        ];
+    }
+
+    /** @return array<string, MockResponse> */
+    public static function microsoft(): array
+    {
+        return [
+            '*/v1/microsoft/mail/send' => self::microsoftMailSent(),
         ];
     }
 
