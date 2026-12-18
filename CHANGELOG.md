@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.39.0] — 2026-12-18
+
+### Added
+
+- **`Mail::send(array $message, string $idempotencyKey, ?string $accountId = null)`**,
+  reached as `Hub::mail()->send(...)`, sends `POST /v1/mail/send` with
+  `X-Account-Id` and the caller's `Idempotency-Key`, and returns Hub's `202`
+  body: `status`, `request_id` and `provider`. `provider` in `$message` is
+  optional; without it Hub picks the account's only mail connection and answers
+  `409 ambiguous_mail_provider` (a `HubException`) when there is more than one.
+  The PAT needs `mail:write` (or `*`). `HubMock::mail()`, `HubMock::mailSent()`
+  and `HubMock::mailboxNotEnabled()` fake it. Requires Hub with
+  emeqhq/emeq-hub#241.
+
+### Removed
+
+- **BREAKING:** `Hub::microsoft()`, `Microsoft::sendMail()`,
+  `HubMock::microsoft()`, `HubMock::microsoftMailSent()` and
+  `HubMock::microsoftMailboxNotEnabled()`. Hub removed
+  `POST /v1/microsoft/mail/send` in emeqhq/emeq-hub#241. No known consumer used
+  them. Use `Hub::mail()->send()`; it returns the `202` body instead of only the
+  `request_id`.
+
 ## [0.38.0] — 2026-12-18
 
 ### Added

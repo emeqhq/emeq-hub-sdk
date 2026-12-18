@@ -545,7 +545,7 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 | `Hub::extraction()->runText($profile, $version, $text, $idempotencyKey)` | `POST /v1/extraction/runs` |
 | `Hub::extraction()->runFile($profile, $version, $contents, $filename, $idempotencyKey)` | `POST /v1/extraction/runs` (multipart) |
 | `Hub::extraction()->getRun($runId)` | `GET /v1/extraction/runs/{run}` |
-| `Hub::microsoft()->sendMail($message, $idempotencyKey)` | `POST /v1/microsoft/mail/send` (`microsoft:write`; returns Hub's `request_id`) |
+| `Hub::mail()->send($message, $idempotencyKey)` | `POST /v1/mail/send` (`mail:write`; returns Hub's `202` body) |
 
 `$provider` is a free string (Hub discovery `key`) — no SDK allowlist.
 Account context uses `X-Account-Id` / `account_external_id` from
@@ -728,17 +728,25 @@ re-sending *the same key* is safe. It answers `PurchaseInFlight` instead of
 buying twice. Sending a **fresh** key after such a failure is what buys a second
 code, so never generate a new one on retry.
 
-### Sending mail through Microsoft 365
+### Sending mail
 
-`sendMail()` sends from the account's connected mailbox. The `$message` array is
-Hub's body as is: `to` (required), `cc`, `bcc`, `reply_to`, `from`, `subject`,
+`Hub::mail()->send()` sends through the account's mail connection. The call names
+no provider, so a new mail provider in Hub needs no change in your code or your
+token. The PAT needs `mail:write` (or `*`). The `$message` array is
+Hub's body as is: `provider` (optional), `to` (required), `cc`, `bcc`, `reply_to`, `from`, `subject`,
 `body.content_type` (`html` or `text`), `body.content`, `save_to_sent_items` and
 `attachments[]` with `name`, `content_type` and base64 `content`. `to`, `cc` and
 `bcc` are lists of addresses. `reply_to` is a list where each item is an address
 string or `['address' => ..., 'name' => ...]` with an optional name; leave it out
 and replies go to the sender. A `202` returns
-Hub's `request_id`. Microsoft accepted the mail then; that does not prove
-delivery.
+Hub's body: `status`, `request_id` and `provider`, the connection the mail went
+through. The provider accepted the mail then; that does not prove delivery.
+
+Leave `provider` out and Hub uses the account's only active mail connection.
+With more than one, Hub answers `409 ambiguous_mail_provider`. Send `provider`
+(a `key` from `Hub::integrations()` with `mail.send` in its `capabilities`), or
+let the user keep one mail connection on the Hub connect page. The SDK does not
+keep the `providers` list Hub sends with that 409.
 
 As with a purchase, you pass the `Idempotency-Key`, derived from your own message
 id. Hub keeps it for 24 hours and replays the first answer for the same key.
@@ -748,7 +756,7 @@ id. Hub keeps it for 24 hours and replays the first answer for the same key.
 | 422 | `mailbox_not_enabled` | `ValidationException` |
 | 403 | `send_as_denied` | `AuthorizationException` |
 | 413 | `attachment_too_large` | `ValidationException` |
-| 409 | `reconnect_required` | `HubException` |
+| 409 | `ambiguous_mail_provider`, `reconnect_required` | `HubException` |
 | 429 | `upstream_rate_limited` | `RateLimitException` |
 | 503 | `provider_disabled`, `upstream_error`, `upstream_timeout` | `ServerException` |
 
@@ -906,14 +914,14 @@ Extraction has its own map too, with the connection create included:
 MockClient::global(HubMock::extraction());
 ```
 
-Microsoft mail has its own map. `microsoftMailboxNotEnabled()` follows the `422`
+Mail has its own map. `mailboxNotEnabled()` follows the `422`
 envelope a mailbox without Exchange Online gets; its body is built from Hub's
 error mapper, not captured from a live send:
 
 ```php
-MockClient::global(HubMock::microsoft()); // sendMail() answers 202
+MockClient::global(HubMock::mail()); // send() answers 202
 
-MockClient::global(['*/v1/microsoft/mail/send' => HubMock::microsoftMailboxNotEnabled()]);
+MockClient::global(['*/v1/mail/send' => HubMock::mailboxNotEnabled()]);
 ```
 
 ### Testing inbound webhooks

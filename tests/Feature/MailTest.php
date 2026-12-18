@@ -7,7 +7,7 @@ use Emeq\HubSdk\Exceptions\HubException;
 use Emeq\HubSdk\Exceptions\ServerException;
 use Emeq\HubSdk\Exceptions\ValidationException;
 use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Microsoft\SendMailRequest;
+use Emeq\HubSdk\Http\Request\Mail\SendMailRequest;
 use Emeq\HubSdk\Hub;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
@@ -34,31 +34,53 @@ function failedSend(MockResponse $response): HubException
     app(HubConnector::class)->withMockClient(new MockClient([SendMailRequest::class => $response]));
 
     try {
-        app(Hub::class)->microsoft()->sendMail(mailMessage(), 'message-42', 'tenant-1');
+        app(Hub::class)->mail()->send(mailMessage(), 'message-42', 'tenant-1');
     } catch (HubException $e) {
         return $e;
     }
 
-    throw new RuntimeException('sendMail did not throw');
+    throw new RuntimeException('send did not throw');
 }
 
-it('sends a mail with the account and idempotency key and returns the request id', function (): void {
-    $mock = new MockClient([
-        SendMailRequest::class => MockResponse::make(['status' => 'accepted', 'request_id' => '01MA47W8NB9CHC6VFN78ZTKMXW'], 202),
-    ]);
+it('sends a mail with the account and idempotency key and returns the accepted send', function (): void {
+    $accepted = ['status' => 'accepted', 'request_id' => '01MA47W8NB9CHC6VFN78ZTKMXW', 'provider' => 'microsoft'];
+    $mock = new MockClient([SendMailRequest::class => MockResponse::make($accepted, 202)]);
 
     app(HubConnector::class)->withMockClient($mock);
 
-    expect(app(Hub::class)->microsoft()->sendMail(mailMessage(), 'message-42', 'tenant-1'))
-        ->toBe('01MA47W8NB9CHC6VFN78ZTKMXW');
+    expect(app(Hub::class)->mail()->send(mailMessage(), 'message-42', 'tenant-1'))->toBe($accepted);
 
     $mock->assertSent(function (SendMailRequest $request): bool {
         return $request->getMethod()->value === 'POST'
-            && $request->resolveEndpoint() === '/microsoft/mail/send'
+            && $request->resolveEndpoint() === '/mail/send'
             && $request->headers()->get('X-Account-Id') === 'tenant-1'
             && $request->headers()->get('Idempotency-Key') === 'message-42'
             && $request->body()->all() === mailMessage();
     });
+});
+
+it('passes a chosen provider through in the body', function (): void {
+    $mock = new MockClient([
+        SendMailRequest::class => MockResponse::make(['status' => 'accepted', 'request_id' => '01MA47W8NB9CHC6VFN78ZTKMXW', 'provider' => 'microsoft'], 202),
+    ]);
+
+    app(HubConnector::class)->withMockClient($mock);
+
+    app(Hub::class)->mail()->send(['provider' => 'microsoft', ...mailMessage()], 'message-42', 'tenant-1');
+
+    $mock->assertSent(fn (SendMailRequest $request): bool => $request->body()->all()['provider'] === 'microsoft');
+});
+
+it('surfaces an account with more than one mail connection as ambiguous', function (): void {
+    $e = failedSend(MockResponse::make([
+        'error' => 'ambiguous_mail_provider',
+        'message' => 'Dit Account heeft meerdere mailkoppelingen.',
+        'providers' => ['microsoft', 'google'],
+    ], 409));
+
+    expect($e::class)->toBe(HubException::class)
+        ->and($e->error)->toBe('ambiguous_mail_provider')
+        ->and($e->status)->toBe(409);
 });
 
 it('tells a mailbox without exchange apart from a denied send-as', function (): void {

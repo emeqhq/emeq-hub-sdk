@@ -12,6 +12,7 @@ use Emeq\HubSdk\Resources\ConnectSessions;
 use Emeq\HubSdk\Resources\Extraction;
 use Emeq\HubSdk\Resources\Integrations;
 use Emeq\HubSdk\Resources\Itheorie;
+use Emeq\HubSdk\Resources\Mail;
 use Emeq\HubSdk\Resources\OAuth;
 use Illuminate\Support\Facades\Facade;
 
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static Accounting accounting()
  * @method static Itheorie itheorie()
  * @method static Extraction extraction()
+ * @method static Mail mail()
  */
 class Hub extends Facade
 {

@@ -13,7 +13,7 @@ use Emeq\HubSdk\Resources\ConnectSessions;
 use Emeq\HubSdk\Resources\Extraction;
 use Emeq\HubSdk\Resources\Integrations;
 use Emeq\HubSdk\Resources\Itheorie;
-use Emeq\HubSdk\Resources\Microsoft;
+use Emeq\HubSdk\Resources\Mail;
 use Emeq\HubSdk\Resources\OAuth;
 
 class Hub
@@ -68,8 +68,8 @@ class Hub
         return new Extraction($this->connector, $this->accountIdResolver);
     }
 
-    public function microsoft(): Microsoft
+    public function mail(): Mail
     {
-        return new Microsoft($this->connector, $this->accountIdResolver);
+        return new Mail($this->connector, $this->accountIdResolver);
     }
 }

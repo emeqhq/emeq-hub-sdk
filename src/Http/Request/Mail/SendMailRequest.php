@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Request\Microsoft;
+namespace Emeq\HubSdk\Http\Request\Mail;
 
 use Emeq\HubSdk\Http\Concerns\HasAccountIdHeader;
 use Saloon\Contracts\Body\HasBody;
@@ -26,7 +26,7 @@ class SendMailRequest extends Request implements HasBody
 
     public function resolveEndpoint(): string
     {
-        return '/microsoft/mail/send';
+        return '/mail/send';
     }
 
     /** @return array<string, string> */

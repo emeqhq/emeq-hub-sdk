@@ -170,8 +170,8 @@ it('serves each factory from its own fixture, with the captured status', functio
         'extraction-run' => [HubMock::extractionRun(), 202],
         'extraction-run-show' => [HubMock::extractionRunShow(), 200],
         'connection' => [HubMock::connection(), 201],
-        'microsoft-mail-sent' => [HubMock::microsoftMailSent(), 202],
-        'microsoft-mailbox-not-enabled' => [HubMock::microsoftMailboxNotEnabled(), 422],
+        'mail-sent' => [HubMock::mailSent(), 202],
+        'mailbox-not-enabled' => [HubMock::mailboxNotEnabled(), 422],
     ];
 
     $served = [];
@@ -230,20 +230,20 @@ it('answers every extraction call from the captured fixtures', function (): void
         ->and($extraction->getRun('01JABCD5X7Q2M9V3R8T6W4N1KZ', ACCOUNT))->toBe(HubMock::fixture('extraction-run-show'));
 });
 
-it('answers a microsoft send from the captured fixture', function (): void {
-    MockClient::global(HubMock::microsoft());
+it('answers a mail send from the captured fixture', function (): void {
+    MockClient::global(HubMock::mail());
 
     $message = ['to' => ['ouder@example.com'], 'subject' => 'Rooster', 'body' => ['content_type' => 'text', 'content' => 'Hoi']];
 
-    expect(app(Hub::class)->microsoft()->sendMail($message, 'message-42', ACCOUNT))
-        ->toBe(HubMock::fixture('microsoft-mail-sent')['request_id']);
+    expect(app(Hub::class)->mail()->send($message, 'message-42', ACCOUNT))
+        ->toBe(HubMock::fixture('mail-sent'));
 });
 
 it('serves a mailbox without exchange as a validation error with its own code', function (): void {
-    MockClient::global(['*/v1/microsoft/mail/send' => HubMock::microsoftMailboxNotEnabled()]);
+    MockClient::global(['*/v1/mail/send' => HubMock::mailboxNotEnabled()]);
 
     $message = ['to' => ['ouder@example.com'], 'subject' => 'Rooster', 'body' => ['content_type' => 'text', 'content' => 'Hoi']];
 
-    expect(fn () => app(Hub::class)->microsoft()->sendMail($message, 'message-42', ACCOUNT))
+    expect(fn () => app(Hub::class)->mail()->send($message, 'message-42', ACCOUNT))
         ->toThrow(fn (ValidationException $e) => expect($e->error)->toBe('mailbox_not_enabled'));
 });
