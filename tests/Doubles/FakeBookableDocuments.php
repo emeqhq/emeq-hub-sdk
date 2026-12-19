@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Tests\Doubles;
+namespace Qopli\SdkLaravel\Tests\Doubles;
 
-use Emeq\HubSdk\Booking\BookableDocument;
-use Emeq\HubSdk\Booking\Contracts\ResolvesBookableDocument;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Qopli\SdkLaravel\Booking\BookableDocument;
+use Qopli\SdkLaravel\Booking\Contracts\ResolvesBookableDocument;
 use Throwable;
 
 final class FakeBookableDocuments implements ResolvesBookableDocument

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Contracts\ResolvesWebhookAccount;
-use Emeq\HubSdk\Testing\FakeHubWebhook;
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
-use Emeq\HubSdk\Webhooks\HubWebhookEnvelope;
-use Emeq\HubSdk\Webhooks\HubWebhookEvent;
-use Emeq\HubSdk\Webhooks\HubWebhookHeaders;
-use Emeq\HubSdk\Webhooks\SpatieWebhookClientConfig;
 use Illuminate\Http\Request;
+use Qopli\SdkLaravel\Contracts\ResolvesWebhookAccount;
+use Qopli\SdkLaravel\Testing\FakeHubWebhook;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
+use Qopli\SdkLaravel\Webhooks\HubWebhookHeaders;
+use Qopli\SdkLaravel\Webhooks\SpatieWebhookClientConfig;
 use Spatie\WebhookClient\SignatureValidator\DefaultSignatureValidator;
 use Spatie\WebhookClient\WebhookConfig;
 
@@ -38,7 +38,7 @@ test('headers carry a signature the packaged validator accepts', function (): vo
     $secret = 'test-secret';
 
     $config = new WebhookConfig(SpatieWebhookClientConfig::make($secret));
-    $request = Request::create('/webhooks/emeq-hub', 'POST', content: $fake->body());
+    $request = Request::create('/webhooks/qopli', 'POST', content: $fake->body());
     foreach ($fake->headers($secret) as $name => $value) {
         $request->headers->set($name, $value);
     }
@@ -50,7 +50,7 @@ test('a body signed for one secret is rejected under another', function (): void
     $fake = FakeHubWebhook::event(HubWebhookEvent::CONNECTION_REVOKED, accountId: '47');
 
     $config = new WebhookConfig(SpatieWebhookClientConfig::make('right-secret'));
-    $request = Request::create('/webhooks/emeq-hub', 'POST', content: $fake->body());
+    $request = Request::create('/webhooks/qopli', 'POST', content: $fake->body());
     foreach ($fake->headers('wrong-secret') as $name => $value) {
         $request->headers->set($name, $value);
     }

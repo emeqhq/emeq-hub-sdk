@@ -2,28 +2,28 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Contracts\ResolvesWebhookAccount;
-use Emeq\HubSdk\Events\HubConnectionRevoked;
-use Emeq\HubSdk\Events\HubWebhookHandled;
-use Emeq\HubSdk\Events\HubWebhookIgnored;
-use Emeq\HubSdk\Events\HubWebhookReceived;
-use Emeq\HubSdk\Webhooks\HubWebhookDeduplicator;
-use Emeq\HubSdk\Webhooks\HubWebhookEnvelope;
-use Emeq\HubSdk\Webhooks\HubWebhookEvent;
-use Emeq\HubSdk\Webhooks\HubWebhookHeaders;
-use Emeq\HubSdk\Webhooks\HubWebhookProfile;
-use Emeq\HubSdk\Webhooks\ProcessHubWebhookJob;
-use Emeq\HubSdk\Webhooks\SerializesHubWebhookByIds;
-use Emeq\HubSdk\Webhooks\SpatieWebhookClientConfig;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Qopli\SdkLaravel\Contracts\ResolvesWebhookAccount;
+use Qopli\SdkLaravel\Events\HubConnectionRevoked;
+use Qopli\SdkLaravel\Events\HubWebhookHandled;
+use Qopli\SdkLaravel\Events\HubWebhookIgnored;
+use Qopli\SdkLaravel\Events\HubWebhookReceived;
+use Qopli\SdkLaravel\Webhooks\HubWebhookDeduplicator;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
+use Qopli\SdkLaravel\Webhooks\HubWebhookHeaders;
+use Qopli\SdkLaravel\Webhooks\HubWebhookProfile;
+use Qopli\SdkLaravel\Webhooks\ProcessHubWebhookJob;
+use Qopli\SdkLaravel\Webhooks\SerializesHubWebhookByIds;
+use Qopli\SdkLaravel\Webhooks\SpatieWebhookClientConfig;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Spatie\WebhookClient\WebhookProfile\WebhookProfile;
 
 beforeEach(function () {
-    config()->set('hub.webhook.secret', 'test-webhook-secret');
+    config()->set('qopli.webhook.secret', 'test-webhook-secret');
 
     $migration = require __DIR__.'/../../database/migrations/create_webhook_calls_table.php.stub';
     $migration->down();
@@ -34,8 +34,8 @@ function makeWebhookCall(array $overrides = []): WebhookCall
 {
     $call = new WebhookCall;
     $call->forceFill(array_merge([
-        'name' => 'emeq-hub',
-        'url' => 'https://consumer.test/webhooks/emeq-hub',
+        'name' => 'qopli',
+        'url' => 'https://consumer.test/webhooks/qopli',
         'headers' => [
             strtolower(HubWebhookHeaders::EVENT_ID) => ['evt-1'],
             strtolower(HubWebhookHeaders::REQUEST_ID) => ['req-1'],
@@ -55,12 +55,12 @@ function makeWebhookCall(array $overrides = []): WebhookCall
 }
 
 test('spatie config entry is built from its arguments, not global config', function () {
-    config()->set('hub.webhook.secret', 'ignored-global');
+    config()->set('qopli.webhook.secret', 'ignored-global');
 
     $entry = SpatieWebhookClientConfig::make(signingSecret: 'passed-in');
 
     expect($entry['signing_secret'])->toBe('passed-in')
-        ->and($entry['name'])->toBe('emeq-hub')
+        ->and($entry['name'])->toBe('qopli')
         ->and($entry['webhook_profile'])->toBe(HubWebhookProfile::class)
         ->and($entry['process_webhook_job'])->toBe(ProcessHubWebhookJob::class)
         ->and($entry['signature_header_name'])->toBe(HubWebhookHeaders::SIGNATURE);
@@ -230,7 +230,7 @@ test('onEvent defaults to logging and dispatching HubWebhookHandled', function (
     $job->handle();
 
     Log::shouldHaveReceived('info')
-        ->withArgs(fn (string $message, array $context): bool => $message === 'hub.webhook.handled'
+        ->withArgs(fn (string $message, array $context): bool => $message === 'qopli.webhook.handled'
             && $context['event'] === HubWebhookEvent::SALES_INVOICE_CHANGED->value)
         ->once();
 });
@@ -357,7 +357,7 @@ test('a failure it cannot record is logged as an error, not swallowed', function
     expect($call->fresh()->exception)->toBeNull();
 
     Log::shouldHaveReceived('error')
-        ->withArgs(fn (string $message, array $context): bool => $message === 'hub.webhook.failure_unrecorded'
+        ->withArgs(fn (string $message, array $context): bool => $message === 'qopli.webhook.failure_unrecorded'
             && $context['reason'] === 'unknown_account_in_failed')
         ->once();
 });
@@ -376,7 +376,7 @@ test('a failure with no resolvable webhook_calls row is logged as an error', fun
     })->failed(new RuntimeException('boom'));
 
     Log::shouldHaveReceived('error')
-        ->withArgs(fn (string $message, array $context): bool => $message === 'hub.webhook.failure_unrecorded'
+        ->withArgs(fn (string $message, array $context): bool => $message === 'qopli.webhook.failure_unrecorded'
             && $context['reason'] === 'webhook_call_missing_in_failed')
         ->once();
 });
@@ -404,7 +404,7 @@ test('an opaque event id takes no lock, so concurrent deliveries both process', 
         'headers' => [strtolower(HubWebhookHeaders::EVENT_ID) => ['no-id']],
     ]);
 
-    $held = Cache::lock('hub-webhook:emeq-hub:42:no-id', 30);
+    $held = Cache::lock('hub-webhook:qopli:42:no-id', 30);
     expect($held->get())->toBeTrue();
 
     (new ProcessHubWebhookJob($call))->handle();
@@ -452,7 +452,7 @@ test('a concurrent delivery of the same event id is skipped, not raced', functio
 
     $job = new ProcessHubWebhookJob($call);
 
-    $held = Cache::lock('hub-webhook:emeq-hub:42:evt-concurrent', 30);
+    $held = Cache::lock('hub-webhook:qopli:42:evt-concurrent', 30);
     expect($held->get())->toBeTrue();
 
     $job->handle();
@@ -479,7 +479,7 @@ test('a delivery for another account is not deduplicated against the first', fun
         ],
     ]);
 
-    $held = Cache::lock('hub-webhook:emeq-hub:evt-shared', 30);
+    $held = Cache::lock('hub-webhook:qopli:evt-shared', 30);
     expect($held->get())->toBeTrue();
 
     (new ProcessHubWebhookJob($other))->handle();

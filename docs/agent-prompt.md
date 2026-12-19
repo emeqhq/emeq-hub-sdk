@@ -1,11 +1,11 @@
 # AI prompt — wire this SDK into your Laravel app
 
 Paste the prompt below into your coding agent (Cursor, Claude Code, …) to
-install and configure `emeq/hub-sdk` against your tenant model. Fill in the
+install and configure `qopli/sdk-laravel` against your tenant model. Fill in the
 `{…}` placeholders before pasting.
 
 The prompt covers **install + config + account binding + one Hub-portal CTA**.
-Integration BFF routes ship with the package (`EMEQ_HUB_ROUTES`). Do **not**
+Integration BFF routes ship with the package (`QOPLI_ROUTES`). Do **not**
 build per-provider connect UI — Hub's hosted `/connect` page is the single
 source of truth.
 
@@ -15,14 +15,14 @@ likely to be re-implemented badly: the retry rules are not guessable, and
 guessing wrong posts duplicates into a real administration.
 
 ```text
-Install and configure emeq/hub-sdk in my Laravel app so we can call the emeq Hub
+Install and configure qopli/sdk-laravel in my Laravel app so we can call Qopli
 (/v1) server-side. Read the package README first:
-https://github.com/yusufkaracaburun/emeq-hub-sdk
+https://github.com/emeqhq/qopli-sdk-laravel
 
 CONTEXT
 - App: {Laravel 13 / path to repo}
-- Hub base URL: {https://hub.emeq.nl}
-- PAT from env (empty or known): EMEQ_HUB_PAT
+- Hub base URL: {https://api.qopli.nl}
+- PAT from env (empty or known): QOPLI_PAT
 - Auth middleware for Hub routes: {api,auth:sanctum / api,auth:api / …}
 - OAuth return path on my host: {/settings/integrations?oauth=1 — or empty}
 - Tenants are distinguished by: {subdomain / instance.id / company_id / …
@@ -36,29 +36,29 @@ CONTEXT
 
 DO THIS (in order)
 1. Add Composer VCS repo and require:
-   composer config repositories.emeq-hub-sdk vcs https://github.com/yusufkaracaburun/emeq-hub-sdk.git
-   composer require emeq/hub-sdk:^0.24
+   composer config repositories.qopli-sdk-laravel vcs https://github.com/emeqhq/qopli-sdk-laravel.git
+   composer require qopli/sdk-laravel:^0.40
 2. Set in `.env` / `.env.example`:
-   EMEQ_HUB_BASE={https://hub.emeq.nl}
-   EMEQ_HUB_PAT=
-   EMEQ_HUB_TIMEOUT=30
-   EMEQ_HUB_WEBHOOK_SECRET=
-   EMEQ_HUB_WEBHOOK_LOCK_STORE={redis — must support atomic locks}
-   EMEQ_HUB_ROUTES=true
-   EMEQ_HUB_ROUTES_PREFIX=api
-   EMEQ_HUB_ROUTES_MIDDLEWARE={api,auth:sanctum}
-   EMEQ_HUB_OAUTH_RETURN_PATH={/settings/integrations?oauth=1}
+   QOPLI_BASE={https://api.qopli.nl}
+   QOPLI_PAT=
+   QOPLI_TIMEOUT=30
+   QOPLI_WEBHOOK_SECRET=
+   QOPLI_WEBHOOK_LOCK_STORE={redis — must support atomic locks}
+   QOPLI_ROUTES=true
+   QOPLI_ROUTES_PREFIX=api
+   QOPLI_ROUTES_MIDDLEWARE={api,auth:sanctum}
+   QOPLI_OAUTH_RETURN_PATH={/settings/integrations?oauth=1}
    # Only when booking is "yes" in CONTEXT:
-   EMEQ_HUB_BOOKING_CONNECTION={empty for default}
-   EMEQ_HUB_BOOKING_LOCK_STORE={redis — must support atomic locks}
-3. Run `php artisan hub:install` (publishes hub-config + hub-migrations).
-4. Implement `Emeq\HubSdk\Contracts\ResolvesAccountId` in my app
+   QOPLI_BOOKING_CONNECTION={empty for default}
+   QOPLI_BOOKING_LOCK_STORE={redis — must support atomic locks}
+3. Run `php artisan qopli:install` (publishes qopli-config + qopli-migrations).
+4. Implement `Qopli\SdkLaravel\Contracts\ResolvesAccountId` in my app
    (e.g. `App\Integrations\Hub\HubAccountIdResolver`) mapping the current
    tenant to Hub `external_id` per CONTEXT above — server-side only.
    `displayName()` may return null.
 5. Bind that class in `AppServiceProvider::register()` to
    `ResolvesAccountId::class`.
-6. Explicitly set `EMEQ_HUB_ROUTES=true` (package default is false). Middleware
+6. Explicitly set `QOPLI_ROUTES=true` (package default is false). Middleware
    must be non-empty. Do NOT hand-roll Hub HTTP clients or duplicate the
    package BFF routes.
 7. UI: one "Manage integrations" button that POSTs
@@ -68,10 +68,10 @@ DO THIS (in order)
 8. Optional: GET `/{prefix}/integrations` for a read-only status strip.
    Do not store tokens, connection state, or provider credentials in my DB.
 9. Inbound webhooks (if Hub fans out to this app): bind
-   `ResolvesWebhookAccount`, register `Route::webhooks('webhooks/emeq-hub',
-   'emeq-hub')` + CSRF except, migrate `webhook_calls`, listen for
+   `ResolvesWebhookAccount`, register `Route::webhooks('webhooks/qopli',
+   'qopli')` + CSRF except, migrate `webhook_calls`, listen for
    `HubConnectionRevoked` (and related Events\*). Webhook profile/job/secret
-   live under `config('hub.webhook')` — do not publish a separate
+   live under `config('qopli.webhook')` — do not publish a separate
    `webhook-client.php` for Hub, and do not invent a custom HMAC endpoint.
 10. Errors: HubException subclasses map to JSON on the BFF routes; when calling
    Hub yourself, rethrow or map and log `requestId` when set.
@@ -86,26 +86,26 @@ DO THIS (in order)
    a. A mapper per model → canonical document (`type`, `external_id`, `number`,
       `currency`, `issue_date`, `party`, `lines`). `external_id` is the model's
       stable id — never a fresh uuid. Throw
-      `Emeq\HubSdk\Exceptions\DocumentNotBookable` for anything that can never
+      `Qopli\SdkLaravel\Exceptions\DocumentNotBookable` for anything that can never
       be sent (draft, cancelled, no party, no date, a VAT rate that does not
-      reconcile). Use `Emeq\HubSdk\Support\DutchVatNumber::normalise()` for a
+      reconcile). Use `Qopli\SdkLaravel\Support\DutchVatNumber::normalise()` for a
       party's VAT number; send nothing rather than something unverified.
-   b. `Emeq\HubSdk\Booking\Contracts\ResolvesBookableDocument` — find the record,
+   b. `Qopli\SdkLaravel\Booking\Contracts\ResolvesBookableDocument` — find the record,
       authorise it (throw `Exceptions\DocumentNotAuthorized` on refusal), map it,
       return a `Booking\BookableDocument` with the attachment renderer as a
       closure. Then call `Booking\BookingRunner` (`bookOne` / `checkOne` /
       `book` / `check`) from my controllers.
-   c. `Emeq\HubSdk\Backlog\Contracts\ProvidesBacklogSources` if I need a
+   c. `Qopli\SdkLaravel\Backlog\Contracts\ProvidesBacklogSources` if I need a
       "not booked yet" screen — one query per module answering exactly
       `ProvidesBacklogSources::COLUMNS`, excluding posted documents with
       `Backlog\PostedDocuments::excluding()`. Then call
       `Backlog\BacklogRepository` for paging and the summary.
    Publish and run the `hub_documents` migration on the database that holds
    those models — the backlog joins the two, so they cannot live on separate
-   connections. Set `EMEQ_HUB_BOOKING_CONNECTION` when it is not the default and
-   `EMEQ_HUB_BOOKING_LOCK_STORE` to a store that supports atomic locks.
+   connections. Set `QOPLI_BOOKING_CONNECTION` when it is not the default and
+   `QOPLI_BOOKING_LOCK_STORE` to a store that supports atomic locks.
 
-12. Verify the wiring with `php artisan hub:doctor` (add `--ping` to also call
+12. Verify the wiring with `php artisan qopli:doctor` (add `--ping` to also call
    Hub with the configured PAT) and fix every `fail` before calling this done.
    Warnings are only acceptable for features CONTEXT says this app does not use.
 
@@ -124,14 +124,14 @@ DO NOT
 - Resend a document whose ledger row says `posted` or `unknown`
 
 DONE WHEN
-- composer show emeq/hub-sdk works
+- composer show qopli/sdk-laravel works
 - ResolvesAccountId is bound
 - Package routes respond under my auth middleware
 - Feature/smoke test: connect-session proves account id is derived server-side;
   optional list test ignores a spoofed request header. Mock with
   `MockClient::global([...])` keyed on URL patterns and destroy it in afterEach —
   `Saloon::fake()` does not exist (no saloonphp/laravel-plugin)
-- Accounting tests mock with `Emeq\HubSdk\Testing\HubMock` (captured real Hub
+- Accounting tests mock with `Qopli\SdkLaravel\Testing\HubMock` (captured real Hub
   responses), not with hand-written payloads
 - Any createDocument call passes a key derived from the document's external_id,
   not a fresh uuid

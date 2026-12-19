@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Webhooks;
+namespace Qopli\SdkLaravel\Webhooks;
 
 /**
  * @phpstan-type EnvelopeArray array{

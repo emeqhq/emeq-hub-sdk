@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Controllers;
+namespace Qopli\SdkLaravel\Http\Controllers;
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Contracts\ResolvesConnectSessionContext;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Exceptions\RateLimitException;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Support\OAuthReturnUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesConnectSessionContext;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Exceptions\RateLimitException;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Support\OAuthReturnUrl;
 
 class IntegrationController extends Controller
 {
     public function __construct(
-        private readonly Hub $hub,
+        private readonly Qopli $hub,
         private readonly ?ResolvesAccountId $accountIdResolver = null,
         private readonly ?ResolvesConnectSessionContext $connectSessionContext = null,
     ) {}
@@ -97,7 +97,7 @@ class IntegrationController extends Controller
 
     private function returnPath(): string
     {
-        $path = Config::get('hub.oauth.return_path', '');
+        $path = Config::get('qopli.oauth.return_path', '');
 
         return is_string($path) ? $path : '';
     }

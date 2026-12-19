@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Exceptions\AuthenticationException;
-use Emeq\HubSdk\Exceptions\DocumentDeleteRejected;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Exceptions\NotFoundException;
-use Emeq\HubSdk\Exceptions\RateLimitException;
-use Emeq\HubSdk\Exceptions\ValidationException;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Accounting\DeleteDocumentRequest;
-use Emeq\HubSdk\Http\Request\Accounting\GetAccountingRequest;
-use Emeq\HubSdk\Http\Request\ConnectSessions\CreateConnectSessionRequest;
-use Emeq\HubSdk\Http\Request\Integrations\ListIntegrationsRequest;
-use Emeq\HubSdk\Http\Request\OAuth\InitOAuthRequest;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Support\SdkIdentity;
-use Emeq\HubSdk\Testing\HubMock;
+use Qopli\SdkLaravel\Exceptions\AuthenticationException;
+use Qopli\SdkLaravel\Exceptions\DocumentDeleteRejected;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Exceptions\NotFoundException;
+use Qopli\SdkLaravel\Exceptions\RateLimitException;
+use Qopli\SdkLaravel\Exceptions\ValidationException;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Accounting\DeleteDocumentRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\GetAccountingRequest;
+use Qopli\SdkLaravel\Http\Request\ConnectSessions\CreateConnectSessionRequest;
+use Qopli\SdkLaravel\Http\Request\Integrations\ListIntegrationsRequest;
+use Qopli\SdkLaravel\Http\Request\OAuth\InitOAuthRequest;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Support\SdkIdentity;
+use Qopli\SdkLaravel\Testing\HubMock;
 use Saloon\Enums\Method;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
@@ -47,7 +47,7 @@ it('lists integrations without hardcoding providers', function (): void {
     $connector = app(HubConnector::class);
     $connector->withMockClient($mock);
 
-    $list = app(Hub::class)->integrations()->list('tenant-1');
+    $list = app(Qopli::class)->integrations()->list('tenant-1');
 
     expect($list)->toHaveCount(2)
         ->and($list[1]['key'])->toBe('moneybird');
@@ -68,7 +68,7 @@ it('accepts any provider string on oauth init (no SDK allowlist)', function (): 
     $connector = app(HubConnector::class);
     $connector->withMockClient($mock);
 
-    $result = app(Hub::class)->oauth()->init('future-partner', accountExternalId: 'tenant-1');
+    $result = app(Qopli::class)->oauth()->init('future-partner', accountExternalId: 'tenant-1');
 
     expect($result['redirect_url'])->toBe('https://partner.example/consent');
 
@@ -91,7 +91,7 @@ it('maps hub error envelope to typed exceptions', function (): void {
     $connector->withMockClient($mock);
 
     try {
-        app(Hub::class)->integrations()->list();
+        app(Qopli::class)->integrations()->list();
         $this->fail('Expected AuthenticationException');
     } catch (AuthenticationException $e) {
         expect($e->error)->toBe('unauthenticated')
@@ -112,7 +112,7 @@ it('maps validation errors', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    expect(fn () => app(Hub::class)->oauth()->init('exact', 'tenant-1'))
+    expect(fn () => app(Qopli::class)->oauth()->init('exact', 'tenant-1'))
         ->toThrow(ValidationException::class);
 });
 
@@ -123,7 +123,7 @@ it('sends accounting list requests with account header and query', function (): 
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $page = app(Hub::class)->accounting()->documents(['type' => 'sales_invoice'], 'tenant-1');
+    $page = app(Qopli::class)->accounting()->documents(['type' => 'sales_invoice'], 'tenant-1');
 
     expect($page->items)->toBe(HubMock::fixture('documents')['data']);
 
@@ -140,7 +140,7 @@ it('keeps the cursor from a paginated accounting collection', function (): void 
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $page = app(Hub::class)->accounting()->ledgerAccounts([], 'tenant-1');
+    $page = app(Qopli::class)->accounting()->ledgerAccounts([], 'tenant-1');
 
     $fixture = HubMock::fixture('ledger-accounts');
 
@@ -156,7 +156,7 @@ it('reports the last page as having no cursor', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $page = app(Hub::class)->accounting()->customers([], 'tenant-1');
+    $page = app(Qopli::class)->accounting()->customers([], 'tenant-1');
 
     expect($page->nextCursor)->toBeNull()
         ->and($page->hasMore())->toBeFalse();
@@ -164,7 +164,7 @@ it('reports the last page as having no cursor', function (): void {
 
 it('throws a catchable HubException when no account id can be resolved', function (): void {
     try {
-        app(Hub::class)->accounting()->documents();
+        app(Qopli::class)->accounting()->documents();
         $this->fail('Expected MissingConfigurationException');
     } catch (HubException $e) {
         expect($e)->toBeInstanceOf(MissingConfigurationException::class)
@@ -182,7 +182,7 @@ it('lists the integrations catalog without an account id', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    expect(app(Hub::class)->integrations()->list())->toHaveCount(1);
+    expect(app(Qopli::class)->integrations()->list())->toHaveCount(1);
 
     $mock->assertSent(function (ListIntegrationsRequest $request): bool {
         return $request->query()->all() === [];
@@ -196,7 +196,7 @@ it('is mockable from a consumer app through a global mock client on url patterns
 
     $document = ['type' => 'sales_invoice', 'external_id' => 'invoice-42'];
 
-    $created = app(Hub::class)->accounting()->createDocument(
+    $created = app(Qopli::class)->accounting()->createDocument(
         $document,
         idempotencyKey: $document['external_id'],
         accountId: 'tenant-1',
@@ -217,7 +217,7 @@ it('maps a rate-limited booking to the wait Hub asked for, or a minute without o
     ]);
 
     try {
-        app(Hub::class)->accounting()->createDocument(['type' => 'sales_invoice', 'external_id' => 'inv-1'], 'inv-1', 'tenant-1');
+        app(Qopli::class)->accounting()->createDocument(['type' => 'sales_invoice', 'external_id' => 'inv-1'], 'inv-1', 'tenant-1');
     } catch (RateLimitException $e) {
         expect($e->error)->toBe('rate_limited')
             ->and($e->retryAfterSeconds())->toBe($seconds);
@@ -243,7 +243,7 @@ it('maps unknown provider as not found when hub returns 404', function (): void 
 
     app(HubConnector::class)->withMockClient($mock);
 
-    expect(fn () => app(Hub::class)->oauth()->init('nope', 'tenant-1'))
+    expect(fn () => app(Qopli::class)->oauth()->init('nope', 'tenant-1'))
         ->toThrow(NotFoundException::class);
 });
 
@@ -265,7 +265,7 @@ it('carries the field-level messages a rejected document came back with', functi
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->oauth()->init('exact', 'tenant-1');
+        app(Qopli::class)->oauth()->init('exact', 'tenant-1');
         $this->fail('Expected ValidationException');
     } catch (ValidationException $e) {
         expect($e->retryable)->toBeFalse()
@@ -288,7 +288,7 @@ it('treats a Hub that never sent retryable as having no opinion', function (): v
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->oauth()->init('exact', 'tenant-1');
+        app(Qopli::class)->oauth()->init('exact', 'tenant-1');
         $this->fail('Expected ValidationException');
     } catch (ValidationException $e) {
         expect($e->retryable)->toBeNull()
@@ -309,7 +309,7 @@ it('hands the consumer log the value that ties a failure to a Hub log line', fun
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->integrations()->list();
+        app(Qopli::class)->integrations()->list();
         $this->fail('Expected AuthenticationException');
     } catch (HubException $e) {
         expect($e->context())->toBe([
@@ -326,9 +326,9 @@ it('reads base url and PAT when it sends, not when the container built it', func
 
     expect($connector->resolveBaseUrl())->toBe('https://hub.example.test/v1');
 
-    config()->set('hub.base_url', 'https://hub-tenant-b.example.test/');
-    config()->set('hub.pat', 'tenant-b-pat');
-    config()->set('hub.timeout', 45);
+    config()->set('qopli.base_url', 'https://hub-tenant-b.example.test/');
+    config()->set('qopli.pat', 'tenant-b-pat');
+    config()->set('qopli.timeout', 45);
 
     expect(app(HubConnector::class))->toBe($connector)
         ->and($connector->resolveBaseUrl())->toBe('https://hub-tenant-b.example.test/v1')
@@ -337,7 +337,7 @@ it('reads base url and PAT when it sends, not when the container built it', func
     $mock = new MockClient([ListIntegrationsRequest::class => MockResponse::make([], 200)]);
     $connector->withMockClient($mock);
 
-    app(Hub::class)->integrations()->list('tenant-b');
+    app(Qopli::class)->integrations()->list('tenant-b');
 
     expect($mock->getLastPendingRequest()->headers()->get('Authorization'))->toBe('Bearer tenant-b-pat');
 });
@@ -346,11 +346,11 @@ it('names itself and its version on every request it sends', function (): void {
     $mock = new MockClient([ListIntegrationsRequest::class => MockResponse::make([], 200)]);
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->integrations()->list('tenant-1');
+    app(Qopli::class)->integrations()->list('tenant-1');
 
     $headers = $mock->getLastPendingRequest()->headers();
 
-    expect($headers->get('User-Agent'))->toStartWith('emeq-hub-sdk/')
+    expect($headers->get('User-Agent'))->toStartWith('qopli-sdk-laravel/')
         ->and($headers->get('User-Agent'))->toContain(' php/'.PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION)
         ->and($headers->get('User-Agent'))->toContain(' laravel/')
         ->and($headers->get(SdkIdentity::VERSION_HEADER))->toBe(SdkIdentity::version())
@@ -363,7 +363,7 @@ it('sends categories, mode and actor on a connect session when given', function 
     ]);
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->connectSessions()->create(
+    app(Qopli::class)->connectSessions()->create(
         accountExternalId: 'tenant-1',
         categories: [['key' => 'fuel', 'label' => 'Brandstof', 'type' => 'expense']],
         mode: 'view',
@@ -384,7 +384,7 @@ it('leaves categories, mode and actor out of a connect session when not given', 
     ]);
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->connectSessions()->create(accountExternalId: 'tenant-1');
+    app(Qopli::class)->connectSessions()->create(accountExternalId: 'tenant-1');
 
     $mock->assertSent(fn (CreateConnectSessionRequest $request): bool => $request->body()->all() === [
         'account_external_id' => 'tenant-1',
@@ -397,7 +397,7 @@ it('sends the provider on a connect session when given', function (): void {
     ]);
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->connectSessions()->create(accountExternalId: 'tenant-1', provider: 'microsoft');
+    app(Qopli::class)->connectSessions()->create(accountExternalId: 'tenant-1', provider: 'microsoft');
 
     $mock->assertSent(fn (CreateConnectSessionRequest $request): bool => $request->body()->all() === [
         'account_external_id' => 'tenant-1',
@@ -412,7 +412,7 @@ it('deletes a booked document by type and external id', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
+    app(Qopli::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
 
     $mock->assertSent(function (DeleteDocumentRequest $request): bool {
         return $request->getMethod() === Method::DELETE
@@ -429,7 +429,7 @@ it('encodes a slash in the external id', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->accounting()->deleteDocument('INV/2026/001', 'credit_note', 'tenant-1');
+    app(Qopli::class)->accounting()->deleteDocument('INV/2026/001', 'credit_note', 'tenant-1');
 
     $mock->assertSent(function (DeleteDocumentRequest $request): bool {
         return $request->resolveEndpoint() === '/accounting/documents/INV%2F2026%2F001';
@@ -447,7 +447,7 @@ it('throws not found for an unknown or already deleted document', function (): v
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
+        app(Qopli::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
         test()->fail('Expected NotFoundException');
     } catch (NotFoundException $e) {
         expect($e->error)->toBe('document_not_found')
@@ -469,7 +469,7 @@ it('exposes the upstream reason when the package rejects the delete', function (
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
+        app(Qopli::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
         test()->fail('Expected DocumentDeleteRejected');
     } catch (DocumentDeleteRejected $e) {
         expect($e->error)->toBe('document_delete_rejected')
@@ -491,7 +491,7 @@ it('leaves the upstream fields empty when hub omits or mistypes them', function 
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
+        app(Qopli::class)->accounting()->deleteDocument('INV-2026-001', 'sales_invoice', 'tenant-1');
         test()->fail('Expected DocumentDeleteRejected');
     } catch (DocumentDeleteRejected $e) {
         expect($e->upstreamError)->toBeNull()
@@ -507,7 +507,7 @@ it('reads open items for a batch of external ids', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    expect(app(Hub::class)->accounting()->openItems(['exp-1', 'exp-2'], 'tenant-1'))->toBe($rows);
+    expect(app(Qopli::class)->accounting()->openItems(['exp-1', 'exp-2'], 'tenant-1'))->toBe($rows);
 
     $mock->assertSent(function (GetAccountingRequest $request): bool {
         return $request->resolveEndpoint() === '/accounting/open-items'

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk;
+namespace Qopli\SdkLaravel;
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Resources\Accounting;
-use Emeq\HubSdk\Resources\Accounts;
-use Emeq\HubSdk\Resources\Connections;
-use Emeq\HubSdk\Resources\ConnectSessions;
-use Emeq\HubSdk\Resources\Extraction;
-use Emeq\HubSdk\Resources\Integrations;
-use Emeq\HubSdk\Resources\Itheorie;
-use Emeq\HubSdk\Resources\Mail;
-use Emeq\HubSdk\Resources\OAuth;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Resources\Accounting;
+use Qopli\SdkLaravel\Resources\Accounts;
+use Qopli\SdkLaravel\Resources\Connections;
+use Qopli\SdkLaravel\Resources\ConnectSessions;
+use Qopli\SdkLaravel\Resources\Extraction;
+use Qopli\SdkLaravel\Resources\Integrations;
+use Qopli\SdkLaravel\Resources\Itheorie;
+use Qopli\SdkLaravel\Resources\Mail;
+use Qopli\SdkLaravel\Resources\OAuth;
 
-class Hub
+class Qopli
 {
     public function __construct(
         private readonly HubConnector $connector,

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Concerns;
+namespace Qopli\SdkLaravel\Http\Concerns;
 
 trait HasAccountIdHeader
 {

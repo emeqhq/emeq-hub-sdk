@@ -19,13 +19,13 @@ Two gaps worth naming, neither of them a missing wrapper:
 - **`X-Connection-Id` is unreachable.** Hub requires it once an Account has more
   than one accounting connection and answers `409 multiple_accounting_connections`
   with a `connections[]` list otherwise. No request class here sends the header,
-  so such an account cannot book through this SDK. (`hub.booking.connection` is a
+  so such an account cannot book through this SDK. (`qopli.booking.connection` is a
   *database* connection — unrelated, and easy to confuse.)
 - **`candidates[]` and `connections[]` are dropped.** `HubException` parses only
   the 422 field bag, so the list Hub sends with `409 relation_ambiguous` — the one
   a user needs to resolve it — does not survive.
 
-The Hub publishes its own OpenAPI at <https://hub.emeq.nl/docs/api>. That is the
+The Hub publishes its own OpenAPI at <https://api.qopli.nl/docs/api>. That is the
 server side and says nothing about what this SDK supports — hence this document.
 
 ## Contents
@@ -58,7 +58,7 @@ grep -rn -A 3 'function resolveEndpoint' src/Http/Request
 | | |
 |---|---|
 | ✅ | wrapped, reachable through a resource method |
-| ⬜ | not wrapped — reachable through `Hub::connector()` |
+| ⬜ | not wrapped — reachable through `Qopli::connector()` |
 | — | deliberately out of scope (not client surface) |
 
 ## Status
@@ -187,14 +187,14 @@ it ends, and `GET` on the run returns its status and, for 24 hours, the result.
 
 ## Reaching what is not wrapped
 
-`Hub::connector()` is public, so every unwrapped endpoint is reachable without
+`Qopli::connector()` is public, so every unwrapped endpoint is reachable without
 waiting for a release:
 
 ```php
 use Saloon\Enums\Method;
 use Saloon\Http\Request;
 
-$response = Hub::connector()->send(new class('acme-42') extends Request {
+$response = Qopli::connector()->send(new class('acme-42') extends Request {
     protected Method $method = Method::GET;
 
     public function __construct(private readonly string $accountId) {}

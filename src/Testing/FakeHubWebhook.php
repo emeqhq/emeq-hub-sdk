@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Testing;
+namespace Qopli\SdkLaravel\Testing;
 
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
-use Emeq\HubSdk\Webhooks\HubWebhookEnvelope;
-use Emeq\HubSdk\Webhooks\HubWebhookEvent;
-use Emeq\HubSdk\Webhooks\HubWebhookHeaders;
 use Illuminate\Support\Str;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
+use Qopli\SdkLaravel\Webhooks\HubWebhookHeaders;
 
 final class FakeHubWebhook
 {

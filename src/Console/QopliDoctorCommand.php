@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Console;
+namespace Qopli\SdkLaravel\Console;
 
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Contracts\ResolvesWebhookAccount;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Support\HubLocks;
-use Emeq\HubSdk\Support\HubRouteMiddleware;
-use Emeq\HubSdk\Support\OAuthReturnUrl;
-use Emeq\HubSdk\Support\SdkIdentity;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesWebhookAccount;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Support\HubLocks;
+use Qopli\SdkLaravel\Support\HubRouteMiddleware;
+use Qopli\SdkLaravel\Support\OAuthReturnUrl;
+use Qopli\SdkLaravel\Support\SdkIdentity;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Throwable;
 
-class HubDoctorCommand extends Command
+class QopliDoctorCommand extends Command
 {
     public const OK = 'ok';
 
@@ -30,9 +30,9 @@ class HubDoctorCommand extends Command
 
     public const FAIL = 'fail';
 
-    protected $signature = 'hub:doctor {--ping : Call Hub with the configured PAT}';
+    protected $signature = 'qopli:doctor {--ping : Call Hub with the configured PAT}';
 
-    protected $description = 'Check the emeq Hub SDK configuration this application boots with';
+    protected $description = 'Check the Qopli SDK configuration this application boots with';
 
     /** @var list<array{check: string, status: string, detail: string}> */
     private array $findings = [];
@@ -60,27 +60,27 @@ class HubDoctorCommand extends Command
     {
         $this->record('sdk', self::OK, SdkIdentity::userAgent());
 
-        $base = $this->string('hub.base_url');
+        $base = $this->string('qopli.base_url');
 
         match (true) {
-            $base === '' => $this->record('hub.base_url', self::FAIL, 'Empty. Set EMEQ_HUB_BASE to the Hub origin, e.g. https://hub.emeq.nl'),
-            preg_match('#^https?://#i', $base) !== 1 => $this->record('hub.base_url', self::FAIL, "[{$base}] is not an absolute http(s) URL."),
-            str_starts_with(mb_strtolower($base), 'http://') => $this->record('hub.base_url', self::WARN, "[{$base}] is plain HTTP — the PAT travels unencrypted."),
-            default => $this->record('hub.base_url', self::OK, mb_rtrim($base, '/').'/v1'),
+            $base === '' => $this->record('qopli.base_url', self::FAIL, 'Empty. Set QOPLI_BASE to the Hub origin, e.g. https://api.qopli.nl'),
+            preg_match('#^https?://#i', $base) !== 1 => $this->record('qopli.base_url', self::FAIL, "[{$base}] is not an absolute http(s) URL."),
+            str_starts_with(mb_strtolower($base), 'http://') => $this->record('qopli.base_url', self::WARN, "[{$base}] is plain HTTP — the PAT travels unencrypted."),
+            default => $this->record('qopli.base_url', self::OK, mb_rtrim($base, '/').'/v1'),
         };
 
-        $pat = $this->string('hub.pat');
+        $pat = $this->string('qopli.pat');
 
         $this->record(
-            'hub.pat',
+            'qopli.pat',
             $pat === '' ? self::FAIL : self::OK,
-            $pat === '' ? 'Empty. Set EMEQ_HUB_PAT, server-side only.' : sprintf('Set, %d characters.', mb_strlen($pat)),
+            $pat === '' ? 'Empty. Set QOPLI_PAT, server-side only.' : sprintf('Set, %d characters.', mb_strlen($pat)),
         );
 
-        $timeout = $this->integer('hub.timeout', 30);
+        $timeout = $this->integer('qopli.timeout', 30);
 
         $this->record(
-            'hub.timeout',
+            'qopli.timeout',
             $timeout > 0 ? self::OK : self::FAIL,
             $timeout > 0 ? "{$timeout}s" : "{$timeout}s is not a usable request timeout.",
         );
@@ -165,24 +165,24 @@ class HubDoctorCommand extends Command
             return $name;
         });
 
-        $this->attempt('hub.booking.lock_seconds', static fn (): string => HubLocks::bookingSeconds().'s');
+        $this->attempt('qopli.booking.lock_seconds', static fn (): string => HubLocks::bookingSeconds().'s');
     }
 
     private function checkWebhooks(): void
     {
-        $enabled = $this->boolean('hub.webhook.enabled', true);
-        $name = $this->string('hub.webhook.name') ?: 'emeq-hub';
+        $enabled = $this->boolean('qopli.webhook.enabled', true);
+        $name = $this->string('qopli.webhook.name') ?: 'qopli';
 
         $this->record(
-            'hub.webhook.enabled',
+            'qopli.webhook.enabled',
             $enabled ? self::OK : self::WARN,
             $enabled ? 'Open.' : 'Closed — deliveries are answered as if no endpoint exists.',
         );
 
-        $secret = $this->string('hub.webhook.secret');
+        $secret = $this->string('qopli.webhook.secret');
 
         $this->record(
-            'hub.webhook.secret',
+            'qopli.webhook.secret',
             $secret !== '' ? self::OK : ($enabled ? self::FAIL : self::WARN),
             $secret !== ''
                 ? sprintf('Set, %d characters.', mb_strlen($secret))
@@ -232,19 +232,19 @@ class HubDoctorCommand extends Command
             return $name;
         });
 
-        $this->record('hub.webhook.lock_seconds', self::OK, HubLocks::webhookSeconds().'s');
+        $this->record('qopli.webhook.lock_seconds', self::OK, HubLocks::webhookSeconds().'s');
     }
 
     private function checkRoutes(): void
     {
-        if (! $this->boolean('hub.routes.enabled', false)) {
-            $this->record('hub.routes', self::OK, 'Off — this app exposes no BFF routes.');
+        if (! $this->boolean('qopli.routes.enabled', false)) {
+            $this->record('qopli.routes', self::OK, 'Off — this app exposes no BFF routes.');
         } else {
-            $this->attempt('hub.routes.middleware', static fn (): string => implode(', ', HubRouteMiddleware::validated()));
+            $this->attempt('qopli.routes.middleware', static fn (): string => implode(', ', HubRouteMiddleware::validated()));
         }
 
-        $this->attempt('hub.oauth.return_path', function (): string {
-            $url = OAuthReturnUrl::fromConfigPath('https://your-app.test', $this->string('hub.oauth.return_path'));
+        $this->attempt('qopli.oauth.return_path', function (): string {
+            $url = OAuthReturnUrl::fromConfigPath('https://your-app.test', $this->string('qopli.oauth.return_path'));
 
             return $url ?? 'Empty — Hub falls back to the Origin of the init call.';
         });
@@ -259,7 +259,7 @@ class HubDoctorCommand extends Command
         }
 
         try {
-            $integrations = $this->laravel->make(Hub::class)->integrations()->list();
+            $integrations = $this->laravel->make(Qopli::class)->integrations()->list();
 
             $this->record('hub ping', self::OK, sprintf('%d integration(s) offered.', count($integrations)));
         } catch (HubException $e) {

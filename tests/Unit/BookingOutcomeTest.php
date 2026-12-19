@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Booking\BookingOutcome;
-use Emeq\HubSdk\Booking\HubDocument;
+use Qopli\SdkLaravel\Booking\BookingOutcome;
+use Qopli\SdkLaravel\Booking\HubDocument;
 
 function ledgerRecord(array $attributes): HubDocument
 {
@@ -57,7 +57,7 @@ it('lets a consumer take back a code by publishing a key for it', function (): v
     app('translator')->addLines(
         ['booking.error.provider_disabled' => 'De koppeling staat uit.'],
         'nl',
-        'hub',
+        'qopli',
     );
     app()->setLocale('nl');
 

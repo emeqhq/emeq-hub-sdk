@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\Accounts\CreateAccountRequest;
+use Qopli\SdkLaravel\Http\Request\Accounts\CreateAccountRequest;
 
 class Accounts extends Resource
 {

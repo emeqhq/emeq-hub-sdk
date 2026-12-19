@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Webhooks;
+namespace Qopli\SdkLaravel\Webhooks;
 
-use Emeq\HubSdk\Events\HubConnectionRevoked;
-use Emeq\HubSdk\Events\HubWebhookHandled;
-use Emeq\HubSdk\Events\HubWebhookIgnored;
-use Emeq\HubSdk\Events\HubWebhookReceived;
 use Exception;
 use Illuminate\Support\Facades\Log;
+use Qopli\SdkLaravel\Events\HubConnectionRevoked;
+use Qopli\SdkLaravel\Events\HubWebhookHandled;
+use Qopli\SdkLaravel\Events\HubWebhookIgnored;
+use Qopli\SdkLaravel\Events\HubWebhookReceived;
 use RuntimeException;
 use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Spatie\WebhookClient\Models\WebhookCall;
@@ -42,7 +42,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
 
         try {
             if ($accountId === '' || ! $this->bindAccountContext($accountId)) {
-                Log::info('hub.webhook.skipped', [
+                Log::info('qopli.webhook.skipped', [
                     'reason' => 'unknown_account_in_job',
                     'account_id' => $accountId,
                     'webhook_call_id' => $this->webhookCall->getKey(),
@@ -53,7 +53,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
 
             $call = $this->resolveWebhookCall();
             if ($call === null) {
-                Log::info('hub.webhook.skipped', [
+                Log::info('qopli.webhook.skipped', [
                     'reason' => 'webhook_call_missing',
                     'account_id' => $accountId,
                     'webhook_call_id' => $this->webhookCall->getKey(),
@@ -79,7 +79,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
             $lock = $dedupe->lock($dedupeId);
 
             if (! $lock->get()) {
-                Log::info('hub.webhook.deduplicated', [
+                Log::info('qopli.webhook.deduplicated', [
                     'reason' => 'concurrent_delivery',
                     'event_id' => $eventId,
                     'account_id' => $accountId,
@@ -91,7 +91,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
 
             try {
                 if ($dedupe->alreadyProcessed($dedupeId, self::keyOf($call))) {
-                    Log::info('hub.webhook.deduplicated', [
+                    Log::info('qopli.webhook.deduplicated', [
                         'event_id' => $eventId,
                         'account_id' => $accountId,
                         'webhook_call_id' => $call->getKey(),
@@ -120,7 +120,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
         );
 
         if ($envelope === null) {
-            Log::info('hub.webhook.skipped', [
+            Log::info('qopli.webhook.skipped', [
                 'reason' => 'invalid_payload_in_job',
                 'account_id' => $accountId,
                 'webhook_call_id' => $call->getKey(),
@@ -177,7 +177,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
 
     private function logUnrecordedFailure(string $reason, Throwable $exception): void
     {
-        Log::error('hub.webhook.failure_unrecorded', [
+        Log::error('qopli.webhook.failure_unrecorded', [
             'reason' => $reason,
             'account_id' => $this->accountId,
             'webhook_call_id' => $this->webhookCallId,
@@ -234,7 +234,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
         ?string $eventId,
         ?string $requestId,
     ): void {
-        Log::info('hub.webhook.connection_revoked', [
+        Log::info('qopli.webhook.connection_revoked', [
             'event' => $envelope->event->value,
             'provider' => $envelope->provider,
             'account_id' => $envelope->accountId,
@@ -251,7 +251,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
         ?string $eventId,
         ?string $requestId,
     ): void {
-        Log::info('hub.webhook.handled', [
+        Log::info('qopli.webhook.handled', [
             'event' => $envelope->event->value,
             'provider' => $envelope->provider,
             'account_id' => $envelope->accountId,
@@ -267,7 +267,7 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
         ?string $eventId,
         ?string $requestId,
     ): void {
-        Log::info('hub.webhook.ignored', [
+        Log::info('qopli.webhook.ignored', [
             'event' => $envelope->event->value,
             'provider' => $envelope->provider,
             'account_id' => $envelope->accountId,
@@ -280,8 +280,8 @@ class ProcessHubWebhookJob extends ProcessWebhookJob
 
     protected function webhookConfigName(): string
     {
-        $name = config('hub.webhook.name', 'emeq-hub');
+        $name = config('qopli.webhook.name', 'qopli');
 
-        return is_string($name) && $name !== '' ? $name : 'emeq-hub';
+        return is_string($name) && $name !== '' ? $name : 'qopli';
     }
 }

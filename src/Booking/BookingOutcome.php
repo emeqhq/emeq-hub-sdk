@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking;
+namespace Qopli\SdkLaravel\Booking;
 
 class BookingOutcome
 {

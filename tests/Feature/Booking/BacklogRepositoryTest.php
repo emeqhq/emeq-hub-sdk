@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Backlog\BacklogRepository;
-use Emeq\HubSdk\Backlog\BacklogStatus;
-use Emeq\HubSdk\Backlog\Resources\BacklogDocumentResource;
-use Emeq\HubSdk\Booking\AccountingChangeRecorder;
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Tests\Doubles\FakeBacklogSources;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Backlog\BacklogRepository;
+use Qopli\SdkLaravel\Backlog\BacklogStatus;
+use Qopli\SdkLaravel\Backlog\Resources\BacklogDocumentResource;
+use Qopli\SdkLaravel\Booking\AccountingChangeRecorder;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Tests\Doubles\FakeBacklogSources;
 
 function documents(): Builder
 {
-    $connection = config('hub.booking.connection');
+    $connection = config('qopli.booking.connection');
 
     return DB::connection(is_string($connection) && $connection !== '' ? $connection : null)
         ->table(FakeBacklogSources::TABLE);

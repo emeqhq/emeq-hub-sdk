@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Backlog;
+namespace Qopli\SdkLaravel\Backlog;
 
-use Emeq\HubSdk\Booking\HubDocument;
+use Qopli\SdkLaravel\Booking\HubDocument;
 
 final class BacklogStatus
 {

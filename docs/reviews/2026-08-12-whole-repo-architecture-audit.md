@@ -96,7 +96,7 @@ Overrides a no-op parent to add a comment. Delete; the comment belongs on the re
 
 **E1 · 🟡 · `src/Facades/Hub.php:8,26,32` — `@see HubManager` names a class that does not exist**
 
-`HubManager` is a local alias for `Emeq\HubSdk\Hub`, introduced to dodge the facade's own class name. The `@see` tag and the accessor both read as a reference to a real class; grepping the repo for `HubManager` finds only the facade. (Checked: the facade resolves correctly — this is a readability defect, not a bug.)
+`HubManager` is a local alias for `Qopli\SdkLaravel\Qopli`, introduced to dodge the facade's own class name. The `@see` tag and the accessor both read as a reference to a real class; grepping the repo for `HubManager` finds only the facade. (Checked: the facade resolves correctly — this is a readability defect, not a bug.)
 
 **E2 · 🟡 · `src/Http/Middleware/MapHubErrors.php:12-14` — docblock describes the opposite of what happens**
 
@@ -208,7 +208,7 @@ Level 5 misses exactly the class of defect this audit found by hand (nullable re
 | D1 | ✅ fixed — Unreachable second `//` guard | 🟡 | Delete lines 40-47 | support |
 | D2 | ✅ fixed — Empty `boot()` override | 🟡 | Delete | http |
 | D3 | ✅ fixed — `accountId()` called for its side effect, return dropped | 🟡 | Rename to `assertAccountResolverBound()` | http |
-| E1 | ✅ fixed — `@see HubManager` names a non-existent class | 🟡 | Reference `Emeq\HubSdk\Hub` | facades |
+| E1 | ✅ fixed — `@see HubManager` names a non-existent class | 🟡 | Reference `Qopli\SdkLaravel\Qopli` | facades |
 | E2 | ✅ fixed — `MapHubErrors` docblock describes the inverse of the behaviour | 🟡 | Rewrite alongside C1 | http |
 | E3 | ✅ fixed — `@var` annotation asserts what the next line re-checks | 🟡 | Drop the annotation or the check | http |
 | F3 | ✅ fixed — `config()` fallback inside a pure static builder | 🟡 | Require `string $signingSecret` | webhooks |
@@ -223,7 +223,7 @@ time in the suite and PHP fatalled:
 
 ```
 Cannot redeclare non-readonly property Saloon\Http\Request::$query
-as readonly Emeq\HubSdk\Http\Request\Accounting\GetAccountingRequest::$query
+as readonly Qopli\SdkLaravel\Http\Request\Accounting\GetAccountingRequest::$query
 ```
 
 Nine public methods — every `Hub::accounting()` GET — were unusable. Two things

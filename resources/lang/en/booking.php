@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * Copy for the outcomes this package decides itself — the cases where Hub gave
- * no answer to show. Publish `hub-translations` to reword them.
+ * no answer to show. Publish `qopli-translations` to reword them.
  *
  * What Hub did answer is shown in Hub's own words. Those name the relation or
  * the ledger account that is missing and say what to do about it, which a line

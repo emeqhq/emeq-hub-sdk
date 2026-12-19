@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Support;
+namespace Qopli\SdkLaravel\Support;
 
 use Composer\InstalledVersions;
 use Throwable;
 
 final class SdkIdentity
 {
-    public const PACKAGE = 'emeq/hub-sdk';
+    public const PACKAGE = 'qopli/sdk-laravel';
 
     public const VERSION_HEADER = 'X-Emeq-Sdk-Version';
 
@@ -23,7 +23,7 @@ final class SdkIdentity
     public static function userAgent(): string
     {
         return self::$userAgent ??= sprintf(
-            'emeq-hub-sdk/%s php/%s laravel/%s',
+            'qopli-sdk-laravel/%s php/%s laravel/%s',
             self::version(),
             PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION,
             self::versionOf('laravel/framework'),

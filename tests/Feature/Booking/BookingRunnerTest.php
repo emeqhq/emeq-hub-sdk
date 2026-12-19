@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Booking\BatchBookingResult;
-use Emeq\HubSdk\Booking\BookableDocument;
-use Emeq\HubSdk\Booking\BookingRunner;
-use Emeq\HubSdk\Booking\Contracts\ResolvesBookableDocument;
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Booking\Resources\BatchResultResource;
-use Emeq\HubSdk\Booking\Resources\CheckResultResource;
-use Emeq\HubSdk\Events\DocumentBooked;
-use Emeq\HubSdk\Events\DocumentBookingFailed;
-use Emeq\HubSdk\Exceptions\DocumentNotAuthorized;
-use Emeq\HubSdk\Exceptions\DocumentNotBookable;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Accounting\CreateDocumentRequest;
-use Emeq\HubSdk\Http\Request\Accounting\ValidateDocumentRequest;
-use Emeq\HubSdk\Testing\HubMock;
-use Emeq\HubSdk\Tests\Doubles\FakeBookableDocuments;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Qopli\SdkLaravel\Booking\BatchBookingResult;
+use Qopli\SdkLaravel\Booking\BookableDocument;
+use Qopli\SdkLaravel\Booking\BookingRunner;
+use Qopli\SdkLaravel\Booking\Contracts\ResolvesBookableDocument;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Booking\Resources\BatchResultResource;
+use Qopli\SdkLaravel\Booking\Resources\CheckResultResource;
+use Qopli\SdkLaravel\Events\DocumentBooked;
+use Qopli\SdkLaravel\Events\DocumentBookingFailed;
+use Qopli\SdkLaravel\Exceptions\DocumentNotAuthorized;
+use Qopli\SdkLaravel\Exceptions\DocumentNotBookable;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Accounting\CreateDocumentRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\ValidateDocumentRequest;
+use Qopli\SdkLaravel\Testing\HubMock;
+use Qopli\SdkLaravel\Tests\Doubles\FakeBookableDocuments;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 
@@ -396,7 +396,7 @@ it('refuses to check a document that can never be sent', function (): void {
 });
 
 it('stops a batch once its time budget is spent', function (): void {
-    config()->set('hub.booking.batch_seconds', 0);
+    config()->set('qopli.booking.batch_seconds', 0);
 
     $runner = runner([
         'invoice:a' => new ModelNotFoundException,

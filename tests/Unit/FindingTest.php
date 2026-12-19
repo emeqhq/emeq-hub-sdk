@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Resources\Finding;
+use Qopli\SdkLaravel\Resources\Finding;
 
 test('reads an explicit blocking flag', function (): void {
     expect(Finding::isBlocking(['blocking' => true]))->toBeTrue()

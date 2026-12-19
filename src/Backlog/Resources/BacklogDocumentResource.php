@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Backlog\Resources;
+namespace Qopli\SdkLaravel\Backlog\Resources;
 
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Booking\Resources\BookingResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Booking\Resources\BookingResource;
 use stdClass;
 
 class BacklogDocumentResource extends JsonResource

@@ -2,19 +2,6 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Booking\AccountingChangeRecorder;
-use Emeq\HubSdk\Booking\BookingMessages;
-use Emeq\HubSdk\Booking\BookingOutcome;
-use Emeq\HubSdk\Booking\DocumentBooker;
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Exceptions\BookingAlreadyInProgress;
-use Emeq\HubSdk\Exceptions\BookingTemporarilyUnavailable;
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Accounting\CreateDocumentRequest;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Testing\HubMock;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionCommitting;
@@ -28,6 +15,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Booking\AccountingChangeRecorder;
+use Qopli\SdkLaravel\Booking\BookingMessages;
+use Qopli\SdkLaravel\Booking\BookingOutcome;
+use Qopli\SdkLaravel\Booking\DocumentBooker;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Exceptions\BookingAlreadyInProgress;
+use Qopli\SdkLaravel\Exceptions\BookingTemporarilyUnavailable;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Accounting\CreateDocumentRequest;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Testing\HubMock;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 
@@ -458,8 +458,8 @@ it('does not demote a document the winner already booked', function (): void {
 });
 
 it('refuses a lock that would expire while the send is still in flight', function (): void {
-    config()->set('hub.timeout', 30);
-    config()->set('hub.booking.lock_seconds', 30);
+    config()->set('qopli.timeout', 30);
+    config()->set('qopli.booking.lock_seconds', 30);
 
     mockHub(HubMock::createDocument());
 
@@ -726,7 +726,7 @@ it('records a gateway page without our envelope as unknown', function (int $stat
 })->with([500, 502, 503, 504, 408])->with(['html' => '<h1>Gateway</h1>', 'empty' => '', 'json' => '{}']);
 
 it('still fails a document when the package is not configured, since nothing was sent', function (): void {
-    config()->set('hub.pat', '');
+    config()->set('qopli.pat', '');
     app()->forgetInstance(HubConnector::class);
     $mock = mockHub(HubMock::createDocument());
 
@@ -1489,7 +1489,7 @@ it('reads no change column a strict ledger lacks while judging a posted row', fu
     });
     AccountingChangeRecorder::forgetChangeSupport();
 
-    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    $booker = new class(app(Qopli::class), app(ResolvesAccountId::class)) extends DocumentBooker
     {
         protected function idempotencyKey(HubDocument $record, string $externalId): string
         {
@@ -1510,7 +1510,7 @@ it('reads no change column a strict ledger lacks while judging a posted row', fu
 })->with(['update' => false, 'insert race' => true]);
 
 it('leaves the model handed to store() in the state of the stored row', function (?array $change, MockResponse $response, string $status): void {
-    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    $booker = new class(app(Qopli::class), app(ResolvesAccountId::class)) extends DocumentBooker
     {
         public HubDocument $held;
 
@@ -1658,7 +1658,7 @@ it('lets a listener that throws before the write veto it', function (string $eve
         }
     });
 
-    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    $booker = new class(app(Qopli::class), app(ResolvesAccountId::class)) extends DocumentBooker
     {
         public Closure $before;
 
@@ -1796,7 +1796,7 @@ it('keeps the attributes a subclass set on the record before storing', function 
         $table->string('note')->nullable();
     });
 
-    $booker = new class(app(Hub::class), app(ResolvesAccountId::class)) extends DocumentBooker
+    $booker = new class(app(Qopli::class), app(ResolvesAccountId::class)) extends DocumentBooker
     {
         protected function store(HubDocument $record, array $document, array $outcome): HubDocument
         {

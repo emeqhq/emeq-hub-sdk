@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Backlog;
+namespace Qopli\SdkLaravel\Backlog;
 
-use Emeq\HubSdk\Backlog\Contracts\ProvidesBacklogSources;
-use Emeq\HubSdk\Booking\AccountingChangeRecorder;
-use Emeq\HubSdk\Booking\BookingLedger;
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Qopli\SdkLaravel\Backlog\Contracts\ProvidesBacklogSources;
+use Qopli\SdkLaravel\Booking\AccountingChangeRecorder;
+use Qopli\SdkLaravel\Booking\BookingLedger;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
 use stdClass;
 
 class BacklogRepository
@@ -251,7 +251,7 @@ class BacklogRepository
     /** @param  array<string, mixed>  $params */
     protected function pageLength(array $params): int
     {
-        $requested = $params['page_length'] ?? Config::get('hub.booking.page_length');
+        $requested = $params['page_length'] ?? Config::get('qopli.booking.page_length');
 
         $length = is_numeric($requested) ? (int) $requested : 25;
 

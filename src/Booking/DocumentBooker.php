@@ -2,17 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking;
+namespace Qopli\SdkLaravel\Booking;
 
 use Closure;
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Exceptions\BookingAlreadyInProgress;
-use Emeq\HubSdk\Exceptions\BookingTemporarilyUnavailable;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Support\HubLocks;
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +13,14 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Exceptions\BookingAlreadyInProgress;
+use Qopli\SdkLaravel\Exceptions\BookingTemporarilyUnavailable;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Support\HubLocks;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
 use Throwable;
 
 class DocumentBooker
@@ -40,7 +40,7 @@ class DocumentBooker
     private const COLUMN_LENGTH = 255;
 
     public function __construct(
-        protected readonly Hub $hub,
+        protected readonly Qopli $hub,
         protected readonly ResolvesAccountId $account,
     ) {}
 

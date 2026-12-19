@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking;
+namespace Qopli\SdkLaravel\Booking;
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
 use Illuminate\Support\Collection;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
 
 class BookingLedger
 {

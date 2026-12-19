@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Support\HubRouteMiddleware;
-use Emeq\HubSdk\Support\OAuthReturnUrl;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Support\HubRouteMiddleware;
+use Qopli\SdkLaravel\Support\OAuthReturnUrl;
 
 it('normalizes comma-separated middleware and drops empties', function (): void {
     expect(HubRouteMiddleware::normalize('api, auth:sanctum , ,web'))
@@ -12,22 +12,22 @@ it('normalizes comma-separated middleware and drops empties', function (): void 
 });
 
 it('ships a throttled default middleware stack', function (): void {
-    $default = require __DIR__.'/../../config/hub.php';
+    $default = require __DIR__.'/../../config/qopli.php';
 
     expect($default['routes']['middleware'])->toBe(['api', 'auth:sanctum', 'throttle:60,1']);
 });
 
 it('ships a default the boot guard accepts', function (): void {
-    $default = require __DIR__.'/../../config/hub.php';
-    config()->set('hub.routes', $default['routes']);
+    $default = require __DIR__.'/../../config/qopli.php';
+    config()->set('qopli.routes', $default['routes']);
 
     expect(HubRouteMiddleware::validated())->toBe($default['routes']['middleware'])
         ->and($default['routes']['allow_unauthenticated'])->toBeFalse();
 });
 
 it('skips the auth assert only when allow_unauthenticated declares it deliberate', function (): void {
-    config()->set('hub.routes.middleware', ['api']);
-    config()->set('hub.routes.allow_unauthenticated', true);
+    config()->set('qopli.routes.middleware', ['api']);
+    config()->set('qopli.routes.allow_unauthenticated', true);
 
     expect(HubRouteMiddleware::validated())->toBe(['api']);
 });

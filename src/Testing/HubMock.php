@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Testing;
+namespace Qopli\SdkLaravel\Testing;
 
-use Emeq\HubSdk\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\HubException;
 use Saloon\Http\Faking\MockResponse;
 
 final class HubMock

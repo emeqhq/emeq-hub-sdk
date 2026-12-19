@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Contracts\ResolvesConnectSessionContext;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\ConnectSessions\CreateConnectSessionRequest;
-use Emeq\HubSdk\Http\Request\Integrations\ListIntegrationsRequest;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesConnectSessionContext;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\ConnectSessions\CreateConnectSessionRequest;
+use Qopli\SdkLaravel\Http\Request\Integrations\ListIntegrationsRequest;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 use Saloon\Http\Request;
@@ -202,7 +202,7 @@ describe('with account resolver', function (): void {
     });
 
     it('connect-session omits return_url when return_path is empty', function (): void {
-        config(['hub.oauth.return_path' => '']);
+        config(['qopli.oauth.return_path' => '']);
 
         $mock = new MockClient([
             CreateConnectSessionRequest::class => MockResponse::make([
@@ -224,7 +224,7 @@ describe('with account resolver', function (): void {
     });
 
     it('connect-session rejects absolute return_path from config', function (): void {
-        config(['hub.oauth.return_path' => 'https://evil.example/phish']);
+        config(['qopli.oauth.return_path' => 'https://evil.example/phish']);
 
         $response = $this->postJson('/api/integrations/connect-session');
 

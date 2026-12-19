@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Support\ResolvesAccountContext;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Support\ResolvesAccountContext;
 
 abstract class Resource
 {

@@ -1,15 +1,15 @@
 {
-  "name": "emeq/hub-sdk",
-  "description": "Laravel 13 consumer SDK for the emeq Hub /v1 API — provider-agnostic (new Hub partners appear without SDK changes).",
+  "name": "qopli/sdk-laravel",
+  "description": "Laravel 13 consumer SDK for the Qopli Hub /v1 API — provider-agnostic (new Hub partners appear without SDK changes).",
     "keywords": [
-        "emeq",
+        "qopli",
         "laravel",
         "hub",
         "saloon",
         "api-client",
         "accounting"
     ],
-    "homepage": "https://github.com/yusufkaracaburun/emeq-hub-sdk",
+    "homepage": "https://github.com/emeqhq/qopli-sdk-laravel",
     "license": "MIT",
     "authors": [
         {
@@ -41,12 +41,12 @@
   },
     "autoload": {
         "psr-4": {
-            "Emeq\\HubSdk\\": "src/"
+            "Qopli\\SdkLaravel\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Emeq\\HubSdk\\Tests\\": "tests/"
+            "Qopli\\SdkLaravel\\Tests\\": "tests/"
         }
     },
     "scripts": {
@@ -66,14 +66,14 @@
     "extra": {
         "laravel": {
             "providers": [
-                "Emeq\\HubSdk\\HubServiceProvider"
+                "Qopli\\SdkLaravel\\QopliServiceProvider"
             ],
             "aliases": {
-                "Hub": "Emeq\\HubSdk\\Facades\\Hub"
+                "Qopli": "Qopli\\SdkLaravel\\Facades\\Qopli"
             }
         },
         "branch-alias": {
-            "dev-master": "0.24.x-dev"
+            "dev-master": "0.40.x-dev"
         }
     },
     "minimum-stability": "dev",

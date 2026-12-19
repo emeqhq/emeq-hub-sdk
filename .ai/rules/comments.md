@@ -40,7 +40,7 @@ schema and the consumer's TypeScript off `any`.
 Before removing prose from anything under `src/Http/Controllers/**` or
 `routes/**`, check what a consumer's generator reads from it.
 
-## config/hub.php is the other exception
+## config/qopli.php is the other exception
 
 That file is copied into consumer applications by `vendor:publish`, where its
 banner comments are the configuration documentation a consumer reads. It keeps

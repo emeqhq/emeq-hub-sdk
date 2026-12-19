@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Webhooks\HubWebhookProfile;
-use Emeq\HubSdk\Webhooks\ProcessHubWebhookJob;
+use Qopli\SdkLaravel\Webhooks\HubWebhookProfile;
+use Qopli\SdkLaravel\Webhooks\ProcessHubWebhookJob;
 
 return [
 
@@ -12,11 +12,11 @@ return [
     | Hub base URL
     |--------------------------------------------------------------------------
     |
-    | Origin of the emeq Hub, without trailing slash. The SDK appends /v1.
-    | Example: https://hub.emeq.nl
+    | Origin of the Qopli Hub, without trailing slash. The SDK appends /v1.
+    | Example: https://api.qopli.nl
     |
     */
-    'base_url' => env('EMEQ_HUB_BASE', ''),
+    'base_url' => env('QOPLI_BASE', env('EMEQ_HUB_BASE', '')),
 
     /*
     |--------------------------------------------------------------------------
@@ -27,14 +27,14 @@ return [
     | the browser.
     |
     */
-    'pat' => env('EMEQ_HUB_PAT', ''),
+    'pat' => env('QOPLI_PAT', env('EMEQ_HUB_PAT', '')),
 
     /*
     |--------------------------------------------------------------------------
     | HTTP
     |--------------------------------------------------------------------------
     */
-    'timeout' => (int) env('EMEQ_HUB_TIMEOUT', 30),
+    'timeout' => (int) env('QOPLI_TIMEOUT', env('EMEQ_HUB_TIMEOUT', 30)),
 
     /*
     |--------------------------------------------------------------------------
@@ -68,13 +68,13 @@ return [
     |
     */
     'webhook' => [
-        'enabled' => (bool) env('EMEQ_HUB_WEBHOOK_ENABLED', true),
-        'secret' => env('EMEQ_HUB_WEBHOOK_SECRET', ''),
-        'name' => 'emeq-hub',
+        'enabled' => (bool) env('QOPLI_WEBHOOK_ENABLED', env('EMEQ_HUB_WEBHOOK_ENABLED', true)),
+        'secret' => env('QOPLI_WEBHOOK_SECRET', env('EMEQ_HUB_WEBHOOK_SECRET', '')),
+        'name' => 'qopli',
         'profile' => HubWebhookProfile::class,
         'job' => ProcessHubWebhookJob::class,
-        'lock_store' => env('EMEQ_HUB_WEBHOOK_LOCK_STORE'),
-        'lock_seconds' => (int) env('EMEQ_HUB_WEBHOOK_LOCK_SECONDS', 30),
+        'lock_store' => env('QOPLI_WEBHOOK_LOCK_STORE', env('EMEQ_HUB_WEBHOOK_LOCK_STORE')),
+        'lock_seconds' => (int) env('QOPLI_WEBHOOK_LOCK_SECONDS', env('EMEQ_HUB_WEBHOOK_LOCK_SECONDS', 30)),
     ],
 
     /*
@@ -120,13 +120,13 @@ return [
     |
     */
     'booking' => [
-        'connection' => env('EMEQ_HUB_BOOKING_CONNECTION'),
-        'lock_store' => env('EMEQ_HUB_BOOKING_LOCK_STORE'),
-        'lock_seconds' => (int) env('EMEQ_HUB_BOOKING_LOCK_SECONDS', 40),
-        'batch_seconds' => (int) env('EMEQ_HUB_BOOKING_BATCH_SECONDS', 60),
-        'page_length' => (int) env('EMEQ_HUB_BOOKING_PAGE_LENGTH', 25),
-        'record_accounting_changes' => (bool) env('EMEQ_HUB_BOOKING_RECORD_ACCOUNTING_CHANGES', true),
-        'echo_window_seconds' => (int) env('EMEQ_HUB_BOOKING_ECHO_WINDOW_SECONDS', 300),
+        'connection' => env('QOPLI_BOOKING_CONNECTION', env('EMEQ_HUB_BOOKING_CONNECTION')),
+        'lock_store' => env('QOPLI_BOOKING_LOCK_STORE', env('EMEQ_HUB_BOOKING_LOCK_STORE')),
+        'lock_seconds' => (int) env('QOPLI_BOOKING_LOCK_SECONDS', env('EMEQ_HUB_BOOKING_LOCK_SECONDS', 40)),
+        'batch_seconds' => (int) env('QOPLI_BOOKING_BATCH_SECONDS', env('EMEQ_HUB_BOOKING_BATCH_SECONDS', 60)),
+        'page_length' => (int) env('QOPLI_BOOKING_PAGE_LENGTH', env('EMEQ_HUB_BOOKING_PAGE_LENGTH', 25)),
+        'record_accounting_changes' => (bool) env('QOPLI_BOOKING_RECORD_ACCOUNTING_CHANGES', env('EMEQ_HUB_BOOKING_RECORD_ACCOUNTING_CHANGES', true)),
+        'echo_window_seconds' => (int) env('QOPLI_BOOKING_ECHO_WINDOW_SECONDS', env('EMEQ_HUB_BOOKING_ECHO_WINDOW_SECONDS', 300)),
     ],
 
     /*
@@ -140,7 +140,7 @@ return [
     |
     | The default throttles: these endpoints fan out to the Hub API, and
     | Laravel's `api` group carries no rate limiter unless your app opts in.
-    | EMEQ_HUB_ROUTES_MIDDLEWARE is comma-separated and therefore cannot express
+    | QOPLI_ROUTES_MIDDLEWARE is comma-separated and therefore cannot express
     | `throttle:60,1` — use a named limiter (`throttle:hub`) when overriding.
     |
     | Boot refuses a middleware stack with no `auth`-family entry. If your auth
@@ -149,13 +149,13 @@ return [
     |
     */
     'routes' => [
-        'enabled' => (bool) env('EMEQ_HUB_ROUTES', false),
-        'prefix' => env('EMEQ_HUB_ROUTES_PREFIX', 'api'),
+        'enabled' => (bool) env('QOPLI_ROUTES', env('EMEQ_HUB_ROUTES', false)),
+        'prefix' => env('QOPLI_ROUTES_PREFIX', env('EMEQ_HUB_ROUTES_PREFIX', 'api')),
         'middleware' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env('EMEQ_HUB_ROUTES_MIDDLEWARE', '')),
+            explode(',', (string) env('QOPLI_ROUTES_MIDDLEWARE', env('EMEQ_HUB_ROUTES_MIDDLEWARE', ''))),
         ))) ?: ['api', 'auth:sanctum', 'throttle:60,1'],
-        'allow_unauthenticated' => (bool) env('EMEQ_HUB_ROUTES_ALLOW_UNAUTHENTICATED', false),
+        'allow_unauthenticated' => (bool) env('QOPLI_ROUTES_ALLOW_UNAUTHENTICATED', env('EMEQ_HUB_ROUTES_ALLOW_UNAUTHENTICATED', false)),
     ],
 
     /*
@@ -170,7 +170,7 @@ return [
     |
     */
     'oauth' => [
-        'return_path' => env('EMEQ_HUB_OAUTH_RETURN_PATH', ''),
+        'return_path' => env('QOPLI_OAUTH_RETURN_PATH', env('EMEQ_HUB_OAUTH_RETURN_PATH', '')),
     ],
 
 ];

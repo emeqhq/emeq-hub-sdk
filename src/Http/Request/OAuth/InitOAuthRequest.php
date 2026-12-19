@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Request\OAuth;
+namespace Qopli\SdkLaravel\Http\Request\OAuth;
 
 use Saloon\Contracts\Body\HasBody;
 use Saloon\Enums\Method;

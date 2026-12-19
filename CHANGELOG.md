@@ -1,5 +1,74 @@
 # Changelog
 
+## [0.40.0] — unreleased
+
+### Changed (breaking)
+
+The package is renamed from `emeq/hub-sdk` to `qopli/sdk-laravel`. There is no
+alias layer: code written against `Emeq\HubSdk` stops autoloading on this
+version. Pin `emeq/hub-sdk` to `^0.39` until you upgrade.
+
+- Package `emeq/hub-sdk` is now `qopli/sdk-laravel`, repository
+  `https://github.com/emeqhq/qopli-sdk-laravel`.
+- Namespace `Emeq\HubSdk` is now `Qopli\SdkLaravel`.
+- Class `Hub` is now `Qopli`, facade `Facades\Hub` is now `Facades\Qopli`
+  (alias `Qopli`), `HubServiceProvider` is now `QopliServiceProvider`.
+  Classes named after the Hub domain (`HubDocument`, `ProcessHubWebhookJob`,
+  `HubWebhookDeduplicator`, …) keep their names.
+- Commands `hub:doctor` and `hub:install` are now `qopli:doctor` and
+  `qopli:install`.
+- Package short name `hub` is now `qopli`: publish tags `qopli-config`,
+  `qopli-migrations` and `qopli-translations`, translation namespace
+  `qopli::booking`.
+- Config file `config/hub.php` is now `config/qopli.php`; every `hub.*` key is
+  now `qopli.*`. The routes file is now `routes/qopli.php`.
+- Env names `EMEQ_HUB_*` are now `QOPLI_*` (`QOPLI_BASE`, `QOPLI_PAT`,
+  `QOPLI_WEBHOOK_SECRET`, …). The old name still works as a fallback when the
+  new one is unset.
+- Default webhook name `emeq-hub` is now `qopli`.
+- Route names `emeq-hub.integrations.index` and
+  `emeq-hub.integrations.connect-session` are now `qopli.integrations.index`
+  and `qopli.integrations.connect-session`. The URLs stay the same.
+- Log event names `hub.webhook.*` are now `qopli.webhook.*` (`skipped`,
+  `deduplicated`, `handled`, `ignored`, `connection_revoked`,
+  `failure_unrecorded`, `accounting_change`, `dropped_unprocessable_config`).
+- User-Agent `emeq-hub-sdk/…` is now `qopli-sdk-laravel/…`. The
+  `X-Emeq-*` headers stay as they are.
+
+### Upgrade
+
+1. `composer config repositories.qopli-sdk-laravel vcs https://github.com/emeqhq/qopli-sdk-laravel.git`,
+   remove the `emeq-hub-sdk` repository entry, then
+   `composer remove emeq/hub-sdk && composer require qopli/sdk-laravel:^0.40`.
+2. Replace `Emeq\HubSdk\` with `Qopli\SdkLaravel\` in your code.
+3. Replace `Hub::` with `Qopli::`, and `Emeq\HubSdk\Facades\Hub` /
+   `Emeq\HubSdk\Hub` with `Qopli\SdkLaravel\Facades\Qopli` /
+   `Qopli\SdkLaravel\Qopli`.
+4. Rename a published `config/hub.php` to `config/qopli.php` and change your
+   `config('hub.…')` calls to `config('qopli.…')`.
+5. Move published translations from `lang/vendor/hub` to `lang/vendor/qopli`.
+6. Replace `EMEQ_HUB_X` with `QOPLI_X` in `.env`. Do not leave an empty
+   `QOPLI_X=` next to the old line: an empty value wins over the fallback,
+   because `env()` then returns `''`. The old names keep working until you
+   switch.
+7. Keep the webhook path and change only the name:
+   `Route::webhooks('webhooks/emeq-hub', 'qopli')`, with the CSRF exception
+   unchanged. Hub delivers to the callback URL stored for your Consumer
+   (`…/webhooks/emeq-hub`), so moving the path returns 404 and loses events
+   once Hub's retries run out. Deduplication looks up earlier deliveries by
+   webhook name, so after the switch it no longer sees rows stored as
+   `emeq-hub`: deploy when no webhook retries are pending. To keep the old
+   name instead, publish the config and set `qopli.webhook.name` to
+   `emeq-hub` there; it is a literal in `config/qopli.php`, not an env value.
+   Moving to `webhooks/qopli` is a separate step: register the old and the new
+   path side by side, have the Consumer's callback URL changed in Hub, then
+   remove the old path. New installs use `webhooks/qopli` from the start.
+8. Replace `route('emeq-hub.integrations.…')` with
+   `route('qopli.integrations.…')`.
+9. Filter logs, alerts and dashboards on `qopli.webhook.*` instead of
+   `hub.webhook.*`.
+10. Run `php artisan qopli:doctor`.
+
 ## [0.39.0] — 2026-12-18
 
 ### Added

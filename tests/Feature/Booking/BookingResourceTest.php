@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Booking\Resources\BookingResource;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Booking\Resources\BookingResource;
 
 it('exposes when and how the bookkeeping changed a booked document', function (): void {
     $record = ledgerRow([

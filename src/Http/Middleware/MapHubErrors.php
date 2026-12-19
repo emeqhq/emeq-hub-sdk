@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Middleware;
+namespace Qopli\SdkLaravel\Http\Middleware;
 
-use Emeq\HubSdk\Http\HubErrorResponse;
+use Qopli\SdkLaravel\Http\HubErrorResponse;
 use Saloon\Contracts\ResponseMiddleware;
 use Saloon\Http\Response;
 

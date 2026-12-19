@@ -7,17 +7,17 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
 test('publishes hub config and migrations', function () {
-    $config = config_path('hub.php');
+    $config = config_path('qopli.php');
 
     File::delete($config);
 
-    $this->artisan('vendor:publish', ['--tag' => 'hub-config', '--force' => true])
+    $this->artisan('vendor:publish', ['--tag' => 'qopli-config', '--force' => true])
         ->assertSuccessful();
     expect(File::exists($config))->toBeTrue()
         ->and(File::get($config))->toContain("'webhook'")
-        ->and(File::get($config))->toContain('EMEQ_HUB_WEBHOOK_SECRET');
+        ->and(File::get($config))->toContain('QOPLI_WEBHOOK_SECRET');
 
-    $this->artisan('vendor:publish', ['--tag' => 'hub-migrations', '--force' => true])
+    $this->artisan('vendor:publish', ['--tag' => 'qopli-migrations', '--force' => true])
         ->assertSuccessful();
 
     $migrations = collect(File::files(database_path('migrations')))
@@ -54,10 +54,10 @@ test('the trace migration adds the columns to an older ledger', function () {
 });
 
 test('publishes the outcome copy so consumers can reword it', function () {
-    expect(trans('hub::booking.temporarily_unavailable'))
+    expect(trans('qopli::booking.temporarily_unavailable'))
         ->toBe('The bookkeeping is briefly unreachable. Nothing was booked; try again shortly.');
 
-    $this->artisan('vendor:publish', ['--tag' => 'hub-translations', '--force' => true])
+    $this->artisan('vendor:publish', ['--tag' => 'qopli-translations', '--force' => true])
         ->assertSuccessful();
 
     expect(File::exists(lang_path('vendor/hub/nl/booking.php')))->toBeTrue()
@@ -65,8 +65,8 @@ test('publishes the outcome copy so consumers can reword it', function () {
 });
 
 test('hub install command is registered', function () {
-    $this->artisan('hub:install')
+    $this->artisan('qopli:install')
         ->expectsOutputToContain('Next steps:')
-        ->expectsOutputToContain('hub.webhook.job')
+        ->expectsOutputToContain('qopli.webhook.job')
         ->assertSuccessful();
 });

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Request\Mail;
+namespace Qopli\SdkLaravel\Http\Request\Mail;
 
-use Emeq\HubSdk\Http\Concerns\HasAccountIdHeader;
+use Qopli\SdkLaravel\Http\Concerns\HasAccountIdHeader;
 use Saloon\Contracts\Body\HasBody;
 use Saloon\Enums\Method;
 use Saloon\Http\Request;

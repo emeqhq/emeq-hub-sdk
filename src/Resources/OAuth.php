@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\OAuth\InitOAuthRequest;
+use Qopli\SdkLaravel\Http\Request\OAuth\InitOAuthRequest;
 
 class OAuth extends Resource
 {

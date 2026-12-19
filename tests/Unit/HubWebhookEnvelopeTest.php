@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
-use Emeq\HubSdk\Webhooks\HubWebhookEnvelope;
-use Emeq\HubSdk\Webhooks\HubWebhookEvent;
-use Emeq\HubSdk\Webhooks\HubWebhookHeaders;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
+use Qopli\SdkLaravel\Webhooks\HubWebhookHeaders;
 
 test('envelope parses hub payload', function () {
     $envelope = HubWebhookEnvelope::tryFromArray([

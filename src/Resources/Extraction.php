@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\Extraction\GetRunRequest;
-use Emeq\HubSdk\Http\Request\Extraction\PutProfileVersionRequest;
-use Emeq\HubSdk\Http\Request\Extraction\StartFileRunRequest;
-use Emeq\HubSdk\Http\Request\Extraction\StartTextRunRequest;
+use Qopli\SdkLaravel\Http\Request\Extraction\GetRunRequest;
+use Qopli\SdkLaravel\Http\Request\Extraction\PutProfileVersionRequest;
+use Qopli\SdkLaravel\Http\Request\Extraction\StartFileRunRequest;
+use Qopli\SdkLaravel\Http\Request\Extraction\StartTextRunRequest;
 
 class Extraction extends Resource
 {

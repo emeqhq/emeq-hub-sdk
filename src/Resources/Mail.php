@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\Mail\SendMailRequest;
+use Qopli\SdkLaravel\Http\Request\Mail\SendMailRequest;
 
 class Mail extends Resource
 {

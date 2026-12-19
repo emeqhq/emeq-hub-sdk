@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Connections\CreateConnectionRequest;
-use Emeq\HubSdk\Hub;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Connections\CreateConnectionRequest;
+use Qopli\SdkLaravel\Qopli;
 use Saloon\Enums\Method;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
@@ -20,7 +20,7 @@ it('creates a connection for an account and any provider', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $connection = app(Hub::class)->connections()->create(42, 'extraction');
+    $connection = app(Qopli::class)->connections()->create(42, 'extraction');
 
     expect($connection)->toBe(['id' => 7, 'status' => 'active', 'fingerprint' => null]);
 

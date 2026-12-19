@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Support\DutchVatNumber;
+use Qopli\SdkLaravel\Support\DutchVatNumber;
 
 it('accepts a number under the eleven-test', function (): void {
     expect(DutchVatNumber::normalise('NL123456782B01'))->toBe('NL123456782B01');

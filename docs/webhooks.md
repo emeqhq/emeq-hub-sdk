@@ -1,22 +1,22 @@
 # Inbound Hub webhooks
 
 Spatie `webhook-client` bases live in the SDK; apps only wire tenancy + handlers.
-One published file: `config/hub.php`. At boot the package upserts the Hub entry
-into Spatie's `webhook-client.configs` from `hub.webhook.*`.
+One published file: `config/qopli.php`. At boot the package upserts the Hub entry
+into Spatie's `webhook-client.configs` from `qopli.webhook.*`.
 
-Signing secret comes from `config('hub.webhook.secret')` (`EMEQ_HUB_WEBHOOK_SECRET`).
+Signing secret comes from `config('qopli.webhook.secret')` (`QOPLI_WEBHOOK_SECRET`).
 
 ## Wiring
 
-1. Publish `config/hub.php` (`hub:install` / `--tag=hub-config`) — defaults use
+1. Publish `config/qopli.php` (`qopli:install` / `--tag=qopli-config`) — defaults use
    `HubWebhookProfile` / `ProcessHubWebhookJob`.
 2. Bind `ResolvesWebhookAccount` (`account_id` → tenant; may switch DB).
-3. `Route::webhooks('webhooks/emeq-hub', 'emeq-hub')` + CSRF except. Add
+3. `Route::webhooks('webhooks/qopli', 'qopli')` + CSRF except. Add
    `->middleware(HubWebhooksEnabled::class)` if you want to be able to shut the
    endpoint — see [Closing the endpoint](#closing-the-endpoint).
-4. `php artisan vendor:publish --tag=hub-migrations` then migrate on the webhook DB
+4. `php artisan vendor:publish --tag=qopli-migrations` then migrate on the webhook DB
    (tenant DB if multi-DB — see below).
-5. Multi-DB: set `hub.webhook.job` (and optionally `profile`) in `config/hub.php`
+5. Multi-DB: set `qopli.webhook.job` (and optionally `profile`) in `config/qopli.php`
    to your subclass that uses `SerializesHubWebhookByIds`.
 
 ## Connection placement
@@ -32,7 +32,7 @@ So in a multi-DB app:
   Spatie stores the call, so the row lands in that same tenant DB.
 
 Getting this wrong fails **silently**: `resolveWebhookCall()` returns `null` and
-every delivery is logged as `hub.webhook.skipped` / `webhook_call_missing` — no
+every delivery is logged as `qopli.webhook.skipped` / `webhook_call_missing` — no
 exception, no failed job, no retry.
 
 ## Handlers
@@ -136,10 +136,10 @@ Deduplication takes a cache lock per account + `X-Emeq-Event-Id` so concurrent
 redeliveries cannot both process, while one event id delivered to two accounts
 still processes twice. That store must support atomic locks: Laravel's `database`
 default needs the framework's `cache_locks` table, or point
-`EMEQ_HUB_WEBHOOK_LOCK_STORE` at redis/memcached. A failed job records its
+`QOPLI_WEBHOOK_LOCK_STORE` at redis/memcached. A failed job records its
 exception on `webhook_calls`, so Hub's redelivery is not mistaken for a duplicate.
 
-`EMEQ_HUB_WEBHOOK_LOCK_SECONDS` (default 30) bounds how long one delivery holds
+`QOPLI_WEBHOOK_LOCK_SECONDS` (default 30) bounds how long one delivery holds
 that lock. Raise it only when your listeners do slow work inside the delivery: a
 lock that expires mid-handling lets a redelivery of the same event id run
 alongside it.
@@ -150,7 +150,7 @@ and `Illuminate\Database\Eloquent\PruneCommand` (`model:prune`, which you
 schedule yourself) deletes rows older than `webhook-client.delete_after_days`,
 default 30 days. That default is far longer than Hub's retry span — five
 attempts over roughly three hours — so the only way to break deduplication is to
-lower it to hours. `null` disables pruning entirely. `php artisan hub:doctor`
+lower it to hours. `null` disables pruning entirely. `php artisan qopli:doctor`
 checks that the table exists, not how long you keep it.
 
 Some event ids identify nothing: Hub sends the literal `no-id` when the partner
@@ -166,13 +166,13 @@ and share `webhook_calls` across configs, add it yourself — see the changelog.
 
 ## Closing the endpoint
 
-`hub.webhook.enabled` (`EMEQ_HUB_WEBHOOK_ENABLED`, default `true`) gates the
-route through `Emeq\HubSdk\Http\Middleware\HubWebhooksEnabled`:
+`qopli.webhook.enabled` (`QOPLI_WEBHOOK_ENABLED`, default `true`) gates the
+route through `Qopli\SdkLaravel\Http\Middleware\HubWebhooksEnabled`:
 
 ```php
-use Emeq\HubSdk\Http\Middleware\HubWebhooksEnabled;
+use Qopli\SdkLaravel\Http\Middleware\HubWebhooksEnabled;
 
-Route::webhooks('webhooks/emeq-hub', 'emeq-hub')
+Route::webhooks('webhooks/qopli', 'qopli')
     ->middleware(HubWebhooksEnabled::class);
 ```
 

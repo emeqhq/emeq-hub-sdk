@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Booking\AccountingChangeRecorder;
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Events\HubWebhookReceived;
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
-use Emeq\HubSdk\Webhooks\HubWebhookEnvelope;
-use Emeq\HubSdk\Webhooks\HubWebhookEvent;
-use Emeq\HubSdk\Webhooks\HubWebhookHeaders;
-use Emeq\HubSdk\Webhooks\ProcessHubWebhookJob;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Booking\AccountingChangeRecorder;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Events\HubWebhookReceived;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
+use Qopli\SdkLaravel\Webhooks\HubWebhookHeaders;
+use Qopli\SdkLaravel\Webhooks\ProcessHubWebhookJob;
 use Spatie\WebhookClient\Models\WebhookCall;
 
 /** @param  array<string, mixed>  $attributes */
@@ -175,8 +175,8 @@ test('the service provider wires the recorder into a real delivery', function ()
 
     $call = new WebhookCall;
     $call->forceFill([
-        'name' => 'emeq-hub',
-        'url' => 'https://consumer.test/webhooks/emeq-hub',
+        'name' => 'qopli',
+        'url' => 'https://consumer.test/webhooks/qopli',
         'headers' => [strtolower(HubWebhookHeaders::EVENT_ID) => ['evt-9']],
         'payload' => [
             'event' => HubWebhookEvent::SALES_INVOICE_CHANGED->value,

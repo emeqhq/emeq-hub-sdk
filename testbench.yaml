@@ -1,2 +1,2 @@
 providers:
-  - Emeq\HubSdk\HubServiceProvider
+  - Qopli\SdkLaravel\QopliServiceProvider

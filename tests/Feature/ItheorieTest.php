@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\PurchaseInFlight;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Itheorie\CreatePurchaseRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetCourseRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetPurchaseRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetStudentDetailedRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetStudentRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\ListCoursesRequest;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Tests\Doubles\FixedAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\PurchaseInFlight;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Itheorie\CreatePurchaseRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetCourseRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetPurchaseRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetStudentDetailedRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetStudentRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\ListCoursesRequest;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Tests\Doubles\FixedAccountId;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 
@@ -31,7 +31,7 @@ it('lists courses and keeps hub pagination links', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $courses = app(Hub::class)->itheorie()->courses(page: 2, limit: 25);
+    $courses = app(Qopli::class)->itheorie()->courses(page: 2, limit: 25);
 
     expect($courses['data'][0]['id'])->toBe('c-1')
         ->and($courses)->toHaveKey('links');
@@ -48,7 +48,7 @@ it('sends no query at all when no page or limit is given', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->itheorie()->courses();
+    app(Qopli::class)->itheorie()->courses();
 
     $mock->assertSent(function (ListCoursesRequest $request): bool {
         return $request->query()->all() === [];
@@ -62,7 +62,7 @@ it('escapes an access code on the way into the path', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->itheorie()->student('AB/CD 12');
+    app(Qopli::class)->itheorie()->student('AB/CD 12');
 
     $mock->assertSent(function (GetStudentRequest $request): bool {
         return $request->resolveEndpoint() === '/itheorie/students/AB%2FCD%2012';
@@ -76,7 +76,7 @@ it('asks for the detailed student on its own endpoint', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->itheorie()->studentDetailed('ABC1234');
+    app(Qopli::class)->itheorie()->studentDetailed('ABC1234');
 
     $mock->assertSent(function (GetStudentDetailedRequest $request): bool {
         return $request->resolveEndpoint() === '/itheorie/students/ABC1234/detailed';
@@ -90,7 +90,7 @@ it('carries the caller idempotency key and never invents one', function (): void
 
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->itheorie()->createPurchase(
+    app(Qopli::class)->itheorie()->createPurchase(
         ['course' => 'c-1', 'name' => 'Jan', 'email' => 'jan@example.com'],
         'order-42',
     );
@@ -117,7 +117,7 @@ it('keeps a purchase that came back without an access code or expiry', function 
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $purchase = app(Hub::class)->itheorie()->purchase('p-1');
+    $purchase = app(Qopli::class)->itheorie()->purchase('p-1');
 
     expect($purchase)->toHaveKeys(['access_code', 'expires_at'])
         ->and($purchase['access_code'])->toBeNull()
@@ -138,7 +138,7 @@ it('sends no account header even when the consumer binds an account resolver', f
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $itheorie = app(Hub::class)->itheorie();
+    $itheorie = app(Qopli::class)->itheorie();
 
     $itheorie->courses();
     $itheorie->course('c-1');
@@ -168,7 +168,7 @@ it('gives a conflicted purchase its own exception so it is never retried blindly
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->itheorie()->createPurchase(['course' => 'c-1'], 'order-42');
+        app(Qopli::class)->itheorie()->createPurchase(['course' => 'c-1'], 'order-42');
         test()->fail('Expected PurchaseInFlight');
     } catch (PurchaseInFlight $e) {
         expect($e->error)->toBe('purchase_in_flight')
@@ -191,7 +191,7 @@ it('leaves every other conflict on the plain hub exception', function (): void {
     app(HubConnector::class)->withMockClient($mock);
 
     try {
-        app(Hub::class)->itheorie()->createPurchase(['course' => 'c-1'], 'order-42');
+        app(Qopli::class)->itheorie()->createPurchase(['course' => 'c-1'], 'order-42');
         test()->fail('Expected HubException');
     } catch (HubException $e) {
         expect($e)->not->toBeInstanceOf(PurchaseInFlight::class)

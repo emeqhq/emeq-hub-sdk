@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking\Resources;
+namespace Qopli\SdkLaravel\Booking\Resources;
 
-use Emeq\HubSdk\Booking\BatchBookingResult;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Qopli\SdkLaravel\Booking\BatchBookingResult;
 
 class BatchResultResource extends JsonResource
 {

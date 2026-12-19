@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\Connections\CreateConnectionRequest;
-use Emeq\HubSdk\Http\Request\Connections\DeleteConnectionRequest;
-use Emeq\HubSdk\Http\Request\Connections\GetConnectionRequest;
+use Qopli\SdkLaravel\Http\Request\Connections\CreateConnectionRequest;
+use Qopli\SdkLaravel\Http\Request\Connections\DeleteConnectionRequest;
+use Qopli\SdkLaravel\Http\Request\Connections\GetConnectionRequest;
 
 class Connections extends Resource
 {

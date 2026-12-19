@@ -6,7 +6,7 @@ paths:
 
 # Booking ledger and backlog
 
-## Everything here runs on `hub.booking.connection`, not the default one
+## Everything here runs on `qopli.booking.connection`, not the default one
 
 `HubDocument::getConnectionName()` reads that config key, and `BacklogRepository`
 builds *every* query — outer, summary and join — on the same connection via its

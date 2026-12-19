@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Tests\Doubles;
+namespace Qopli\SdkLaravel\Tests\Doubles;
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
 
 final class FixedAccountId implements ResolvesAccountId
 {

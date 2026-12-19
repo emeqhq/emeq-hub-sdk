@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Events;
+namespace Qopli\SdkLaravel\Events;
 
-use Emeq\HubSdk\Booking\BookingOutcome;
+use Qopli\SdkLaravel\Booking\BookingOutcome;
 
 final class DocumentBookingFailed
 {

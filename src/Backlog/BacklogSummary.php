@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Backlog;
+namespace Qopli\SdkLaravel\Backlog;
 
 final class BacklogSummary
 {

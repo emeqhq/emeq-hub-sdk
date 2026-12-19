@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Contracts;
+namespace Qopli\SdkLaravel\Contracts;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 

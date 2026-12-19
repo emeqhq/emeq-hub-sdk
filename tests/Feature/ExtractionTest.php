@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Exceptions\NotFoundException;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Extraction\GetRunRequest;
-use Emeq\HubSdk\Http\Request\Extraction\PutProfileVersionRequest;
-use Emeq\HubSdk\Http\Request\Extraction\StartFileRunRequest;
-use Emeq\HubSdk\Http\Request\Extraction\StartTextRunRequest;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Tests\Doubles\FixedAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Exceptions\NotFoundException;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Extraction\GetRunRequest;
+use Qopli\SdkLaravel\Http\Request\Extraction\PutProfileVersionRequest;
+use Qopli\SdkLaravel\Http\Request\Extraction\StartFileRunRequest;
+use Qopli\SdkLaravel\Http\Request\Extraction\StartTextRunRequest;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Tests\Doubles\FixedAccountId;
 use Saloon\Data\MultipartValue;
 use Saloon\Enums\Method;
 use Saloon\Http\Faking\MockClient;
@@ -29,7 +29,7 @@ it('puts a profile version with its schema and instructions', function (): void 
 
     $schema = ['type' => 'object', 'properties' => ['employee' => ['type' => 'string']]];
 
-    $profile = app(Hub::class)->extraction()->putProfileVersion('timesheet', 1, $schema, 'Dagcodes: ziek, vrij.');
+    $profile = app(Qopli::class)->extraction()->putProfileVersion('timesheet', 1, $schema, 'Dagcodes: ziek, vrij.');
 
     expect($profile)->toBe(['key' => 'timesheet', 'version' => 1]);
 
@@ -47,7 +47,7 @@ it('treats an unchanged profile version as success and leaves out absent instruc
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $profile = app(Hub::class)->extraction()->putProfileVersion('timesheet', 2, ['type' => 'object']);
+    $profile = app(Qopli::class)->extraction()->putProfileVersion('timesheet', 2, ['type' => 'object']);
 
     expect($profile)->toBe(['key' => 'timesheet', 'version' => 2]);
 
@@ -63,7 +63,7 @@ it('starts a text run with the caller idempotency key and the account header', f
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $run = app(Hub::class)->extraction()->runText('timesheet', 1, 'Fatima ma 8 di 8', 'run-42', accountId: 'school1');
+    $run = app(Qopli::class)->extraction()->runText('timesheet', 1, 'Fatima ma 8 di 8', 'run-42', accountId: 'school1');
 
     expect($run)->toBe(['run_id' => '01JABCD', 'status' => 'queued'])
         ->and($mock->getLastPendingRequest()?->headers()->get('Idempotency-Key'))->toBe('run-42')
@@ -85,7 +85,7 @@ it('starts a file run as multipart with profile, version and the named file', fu
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $run = app(Hub::class)->extraction()->runFile('timesheet', 1, '%PDF-1.7 weekstaat', 'weekstaat.pdf', 'run-43');
+    $run = app(Qopli::class)->extraction()->runFile('timesheet', 1, '%PDF-1.7 weekstaat', 'weekstaat.pdf', 'run-43');
 
     $pending = $mock->getLastPendingRequest();
 
@@ -137,7 +137,7 @@ it('gets a completed run with its result under the bound account', function (): 
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $run = app(Hub::class)->extraction()->getRun('01JABCD');
+    $run = app(Qopli::class)->extraction()->getRun('01JABCD');
 
     expect($run)->toBe($body)
         ->and($mock->getLastPendingRequest()?->headers()->get('X-Account-Id'))->toBe('school1');
@@ -165,7 +165,7 @@ it('gets a queued run without result fields for an explicit account', function (
 
     app(HubConnector::class)->withMockClient($mock);
 
-    $run = app(Hub::class)->extraction()->getRun('01JABCE', accountId: 'school2');
+    $run = app(Qopli::class)->extraction()->getRun('01JABCE', accountId: 'school2');
 
     expect($run)->toBe($body)
         ->and($run)->not->toHaveKey('result')
@@ -182,6 +182,6 @@ it('throws not found for a run of another account', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    expect(fn () => app(Hub::class)->extraction()->getRun('01JOTHER', accountId: 'school1'))
+    expect(fn () => app(Qopli::class)->extraction()->getRun('01JOTHER', accountId: 'school1'))
         ->toThrow(NotFoundException::class);
 });

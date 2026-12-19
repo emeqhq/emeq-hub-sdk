@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking;
+namespace Qopli\SdkLaravel\Booking;
 
 use Closure;
-use Emeq\HubSdk\Events\DocumentBooked;
-use Emeq\HubSdk\Events\DocumentBookingFailed;
+use Qopli\SdkLaravel\Events\DocumentBooked;
+use Qopli\SdkLaravel\Events\DocumentBookingFailed;
 
 final class BookableDocument
 {

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\HubException;
 
 final class AccountingPage
 {

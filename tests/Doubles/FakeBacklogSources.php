@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Tests\Doubles;
+namespace Qopli\SdkLaravel\Tests\Doubles;
 
-use Emeq\HubSdk\Backlog\Contracts\ProvidesBacklogSources;
-use Emeq\HubSdk\Backlog\PostedDocuments;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Qopli\SdkLaravel\Backlog\Contracts\ProvidesBacklogSources;
+use Qopli\SdkLaravel\Backlog\PostedDocuments;
 
 final class FakeBacklogSources implements ProvidesBacklogSources
 {
@@ -41,7 +41,7 @@ final class FakeBacklogSources implements ProvidesBacklogSources
 
     private function query(string $module): Builder
     {
-        $connection = config('hub.booking.connection');
+        $connection = config('qopli.booking.connection');
 
         return DB::connection(is_string($connection) && $connection !== '' ? $connection : null)
             ->table(self::TABLE)

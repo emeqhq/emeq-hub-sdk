@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\ConnectSessions\CreateConnectSessionRequest;
+use Qopli\SdkLaravel\Http\Request\ConnectSessions\CreateConnectSessionRequest;
 
 class ConnectSessions extends Resource
 {

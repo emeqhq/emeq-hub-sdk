@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Tests;
+namespace Qopli\SdkLaravel\Tests;
 
 class RoutesEnabledTestCase extends TestCase
 {
@@ -10,10 +10,10 @@ class RoutesEnabledTestCase extends TestCase
     {
         parent::defineEnvironment($app);
 
-        $app['config']->set('hub.routes.enabled', true);
-        $app['config']->set('hub.routes.prefix', 'api');
-        $app['config']->set('hub.routes.middleware', ['api']);
-        $app['config']->set('hub.routes.allow_unauthenticated', true);
-        $app['config']->set('hub.oauth.return_path', '/integrations/oauth-callback');
+        $app['config']->set('qopli.routes.enabled', true);
+        $app['config']->set('qopli.routes.prefix', 'api');
+        $app['config']->set('qopli.routes.middleware', ['api']);
+        $app['config']->set('qopli.routes.allow_unauthenticated', true);
+        $app['config']->set('qopli.oauth.return_path', '/integrations/oauth-callback');
     }
 }

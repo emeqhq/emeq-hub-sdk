@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\Accounting\CreateDocumentRequest;
-use Emeq\HubSdk\Http\Request\Accounting\DeleteDocumentRequest;
-use Emeq\HubSdk\Http\Request\Accounting\GetAccountingRequest;
-use Emeq\HubSdk\Http\Request\Accounting\PutMappingRequest;
-use Emeq\HubSdk\Http\Request\Accounting\SyncAccountingRequest;
-use Emeq\HubSdk\Http\Request\Accounting\ValidateDocumentRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\CreateDocumentRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\DeleteDocumentRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\GetAccountingRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\PutMappingRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\SyncAccountingRequest;
+use Qopli\SdkLaravel\Http\Request\Accounting\ValidateDocumentRequest;
 
 class Accounting extends Resource
 {

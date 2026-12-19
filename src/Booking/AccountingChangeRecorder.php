@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking;
+namespace Qopli\SdkLaravel\Booking;
 
-use Emeq\HubSdk\Events\HubWebhookReceived;
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
-use Emeq\HubSdk\Webhooks\HubWebhookEnvelope;
-use Emeq\HubSdk\Webhooks\HubWebhookEvent;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Events\HubWebhookReceived;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
 use Throwable;
 
 class AccountingChangeRecorder
@@ -76,7 +76,7 @@ class AccountingChangeRecorder
                 'accounting_change_event_id' => $eventId,
             ]);
 
-        Log::info('hub.webhook.accounting_change', [
+        Log::info('qopli.webhook.accounting_change', [
             'event' => $envelope->event->value,
             'account_id' => $envelope->accountId,
             'hub_document_id' => $document->getKey(),

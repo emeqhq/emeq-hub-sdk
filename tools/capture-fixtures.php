@@ -6,9 +6,9 @@
  * Development tool — never shipped (see .gitattributes). Run it against a Hub
  * account that has a live accounting connection:
  *
- *   EMEQ_HUB_BASE=https://hub.emeq.nl \
- *   EMEQ_HUB_PAT=... \
- *   EMEQ_HUB_ACCOUNT=tenant-1 \
+ *   QOPLI_BASE=https://api.qopli.nl \
+ *   QOPLI_PAT=... \
+ *   QOPLI_ACCOUNT=tenant-1 \
  *   php tools/capture-fixtures.php
  *
  * Writes one JSON file per case to --out (default storage/hub-capture, which is
@@ -31,13 +31,13 @@ if (isset($options['help'])) {
     exit(0);
 }
 
-$base = rtrim((string) getenv('EMEQ_HUB_BASE'), '/');
-$pat = (string) getenv('EMEQ_HUB_PAT');
-$account = (string) getenv('EMEQ_HUB_ACCOUNT');
+$base = rtrim((string) getenv('QOPLI_BASE'), '/');
+$pat = (string) getenv('QOPLI_PAT');
+$account = (string) getenv('QOPLI_ACCOUNT');
 $outDir = (string) ($options['out'] ?? __DIR__.'/../storage/hub-capture');
 $allowWrite = isset($options['allow-write']);
 
-foreach (['EMEQ_HUB_BASE' => $base, 'EMEQ_HUB_PAT' => $pat, 'EMEQ_HUB_ACCOUNT' => $account] as $name => $value) {
+foreach (['QOPLI_BASE' => $base, 'QOPLI_PAT' => $pat, 'QOPLI_ACCOUNT' => $account] as $name => $value) {
     if ($value === '') {
         fwrite(STDERR, "Missing {$name}.\n");
         exit(1);
@@ -56,7 +56,7 @@ if (! is_dir($outDir) && ! mkdir($outDir, 0755, true) && ! is_dir($outDir)) {
  * The party defaults to a made-up company, which is what you want for the
  * validation captures — it produces the "unknown relation" and "bad VAT number"
  * findings. A write run needs a party the administration already knows, or the
- * booking is refused: point EMEQ_CAPTURE_PARTY_* at a relation from
+ * booking is refused: point QOPLI_CAPTURE_PARTY_* at a relation from
  * `GET /accounting/customers`.
  *
  * @return array<string, mixed>
@@ -74,9 +74,9 @@ function sampleDocument(string $externalId, string $issueDate): array
         'party' => [
             'role' => 'debtor',
             'kind' => 'company',
-            'name' => getenv('EMEQ_CAPTURE_PARTY_NAME') ?: 'Fixture Capture B.V.',
-            'vat_number' => getenv('EMEQ_CAPTURE_PARTY_VAT') ?: 'NL000000000B01',
-            'external_id' => getenv('EMEQ_CAPTURE_PARTY_ID') ?: 'party-'.$externalId,
+            'name' => getenv('QOPLI_CAPTURE_PARTY_NAME') ?: 'Fixture Capture B.V.',
+            'vat_number' => getenv('QOPLI_CAPTURE_PARTY_VAT') ?: 'NL000000000B01',
+            'external_id' => getenv('QOPLI_CAPTURE_PARTY_ID') ?: 'party-'.$externalId,
         ],
         'lines' => [
             [

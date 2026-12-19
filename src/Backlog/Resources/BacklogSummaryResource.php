@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Backlog\Resources;
+namespace Qopli\SdkLaravel\Backlog\Resources;
 
-use Emeq\HubSdk\Backlog\BacklogSummary;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Qopli\SdkLaravel\Backlog\BacklogSummary;
 
 class BacklogSummaryResource extends JsonResource
 {

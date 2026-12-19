@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Request\Connections;
+namespace Qopli\SdkLaravel\Http\Request\Connections;
 
 use Saloon\Contracts\Body\HasBody;
 use Saloon\Enums\Method;

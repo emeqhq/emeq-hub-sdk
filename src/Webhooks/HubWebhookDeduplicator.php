@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Webhooks;
+namespace Qopli\SdkLaravel\Webhooks;
 
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Support\HubLocks;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Database\Eloquent\Builder;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Support\HubLocks;
 use Spatie\WebhookClient\Models\WebhookCall;
 
 class HubWebhookDeduplicator

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Booking\HubDocument;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Booking\HubDocument;
 
 function ledgerRow(array $attributes = []): HubDocument
 {
@@ -61,10 +61,10 @@ it('keeps the document number a label, not a sum', function (): void {
     expect($record->fresh()->external_number)->toBe('26800003');
 });
 
-it('follows hub.booking.connection so the ledger cannot land on the wrong database', function (): void {
+it('follows qopli.booking.connection so the ledger cannot land on the wrong database', function (): void {
     expect((new HubDocument)->getConnectionName())->toBeNull();
 
-    config()->set('hub.booking.connection', 'tenant');
+    config()->set('qopli.booking.connection', 'tenant');
 
     expect((new HubDocument)->getConnectionName())->toBe('tenant');
 });

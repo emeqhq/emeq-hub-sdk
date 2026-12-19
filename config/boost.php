@@ -21,7 +21,7 @@ use Laravel\Boost\Mcp\Tools\ReadLogEntries;
 | The tools that depend on a running application are therefore disabled so
 | they do not show up in the agent's tool list. This file is excluded from
 | the distributed archive via .gitattributes and is never published to
-| consumers of this package (only config/hub.php is).
+| consumers of this package (only config/qopli.php is).
 |
 */
 

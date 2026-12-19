@@ -1,11 +1,11 @@
 # CONTEXT
 
-Domain language and structural rules for `emeq/hub-sdk`. Read this before
+Domain language and structural rules for `qopli/sdk-laravel`. Read this before
 changing anything under `src/`.
 
 ## What this is
 
-A Laravel consumer SDK for the emeq Hub `/v1` API. It is installed *into* other
+A Laravel consumer SDK for the Qopli `/v1` API. It is installed *into* other
 Laravel applications; it is not an application. There is no `app/`, no database
 of its own, and no HTTP kernel — only a small opt-in BFF surface.
 
@@ -13,7 +13,7 @@ of its own, and no HTTP kernel — only a small opt-in BFF surface.
 
 | Term | Means |
 | --- | --- |
-| **Hub** | The emeq Hub service. Owns every partner integration and the canonical `/v1` API. |
+| **Hub** | The Qopli service. Owns every partner integration and the canonical `/v1` API. |
 | **Consumer** | The Laravel application that installs this package. |
 | **Provider** / partner | An accounting or billing system behind Hub (Exact, Moneybird, …). Identified by a free-form `key` from Hub's discovery endpoint — never an SDK constant. |
 | **Account** | A consumer tenant as Hub knows it. Referred to by `external_id` and resolved server-side through `ResolvesAccountId`; never taken from a request. |
@@ -89,8 +89,8 @@ Rules:
   carries one. Multi-tenant consumers verify ownership before calling it; the
   SDK cannot do it for them.
 
-- **The BFF refuses to boot without auth.** `hub.routes.middleware` must carry an
-  `auth`-family entry unless `hub.routes.allow_unauthenticated` says otherwise.
+- **The BFF refuses to boot without auth.** `qopli.routes.middleware` must carry an
+  `auth`-family entry unless `qopli.routes.allow_unauthenticated` says otherwise.
   The endpoint mints partner-OAuth handoff URLs, so unauthenticated is a
   decision, never a default.
 - **Publish-only migrations.** The package ships a `webhook_calls` migration stub

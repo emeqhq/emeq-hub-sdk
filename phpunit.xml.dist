@@ -10,7 +10,7 @@
     cacheDirectory=".phpunit.cache"
 >
     <testsuites>
-        <testsuite name="emeq/hub-sdk Test Suite">
+        <testsuite name="qopli/sdk-laravel Test Suite">
             <directory>tests</directory>
         </testsuite>
     </testsuites>

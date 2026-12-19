@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Booking\BookableDocument;
-use Emeq\HubSdk\Booking\BookingRunner;
-use Emeq\HubSdk\Booking\Contracts\ResolvesBookableDocument;
-use Emeq\HubSdk\Events\DocumentBooked;
-use Emeq\HubSdk\Events\DocumentBookingFailed;
-use Emeq\HubSdk\Exceptions\DocumentNotAuthorized;
-use Emeq\HubSdk\Exceptions\DocumentNotBookable;
-use Emeq\HubSdk\Testing\HubMock;
-use Emeq\HubSdk\Tests\Doubles\FakeBookableDocuments;
 use Illuminate\Support\Facades\Event;
+use Qopli\SdkLaravel\Booking\BookableDocument;
+use Qopli\SdkLaravel\Booking\BookingRunner;
+use Qopli\SdkLaravel\Booking\Contracts\ResolvesBookableDocument;
+use Qopli\SdkLaravel\Events\DocumentBooked;
+use Qopli\SdkLaravel\Events\DocumentBookingFailed;
+use Qopli\SdkLaravel\Exceptions\DocumentNotAuthorized;
+use Qopli\SdkLaravel\Exceptions\DocumentNotBookable;
+use Qopli\SdkLaravel\Testing\HubMock;
+use Qopli\SdkLaravel\Tests\Doubles\FakeBookableDocuments;
 use Saloon\Http\Faking\MockClient;
 
 /** @param  array<string, BookableDocument|Throwable>  $map */

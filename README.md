@@ -1,9 +1,9 @@
-# emeq Hub SDK
+# Qopli SDK for Laravel
 
-Laravel 13 consumer client for the emeq Hub `/v1` API (Saloon v4).
+Laravel 13 consumer client for the Qopli `/v1` API (Saloon v4).
 
 **Provider-agnostic:** new Hub partners (Moneybird, …) appear via
-`Hub::integrations()->list()` and `Hub::oauth()->init($provider, …)` without an
+`Qopli::integrations()->list()` and `Qopli::oauth()->init($provider, …)` without an
 SDK release. Partner wire stays in the Hub + `emeq/*-api` packages — this SDK
 does **not** expose per-partner pass-through.
 
@@ -14,57 +14,57 @@ the API surface; webhook wiring lives in [`docs/webhooks.md`](docs/webhooks.md).
 ## Install
 
 ```bash
-composer config repositories.emeq-hub-sdk vcs https://github.com/yusufkaracaburun/emeq-hub-sdk.git
-composer require emeq/hub-sdk:^0.24
+composer config repositories.qopli-sdk-laravel vcs https://github.com/emeqhq/qopli-sdk-laravel.git
+composer require qopli/sdk-laravel:^0.40
 ```
 
 ```bash
-php artisan hub:install
+php artisan qopli:install
 # or publish selectively:
-php artisan vendor:publish --tag=hub-config
-php artisan vendor:publish --tag=hub-migrations
+php artisan vendor:publish --tag=qopli-config
+php artisan vendor:publish --tag=qopli-migrations
 ```
 
 ```env
-EMEQ_HUB_BASE=https://hub.emeq.nl
-EMEQ_HUB_PAT=your-sanctum-pat
-EMEQ_HUB_TIMEOUT=30
-EMEQ_HUB_WEBHOOK_SECRET=shared-with-hub-consumer-callback-secret
+QOPLI_BASE=https://api.qopli.nl
+QOPLI_PAT=your-sanctum-pat
+QOPLI_TIMEOUT=30
+QOPLI_WEBHOOK_SECRET=shared-with-hub-consumer-callback-secret
 # Opt-in BFF routes (default off) — enable + tune middleware to your guard
-EMEQ_HUB_ROUTES=true
-EMEQ_HUB_ROUTES_PREFIX=api
+QOPLI_ROUTES=true
+QOPLI_ROUTES_PREFIX=api
 # Default when unset: api,auth:sanctum,throttle:60,1 — this var is comma-split,
 # so use a named limiter (throttle:hub) if you override it.
-EMEQ_HUB_ROUTES_MIDDLEWARE=api,auth:sanctum
+QOPLI_ROUTES_MIDDLEWARE=api,auth:sanctum
 # Cache store for webhook dedupe locks. Empty = default store (must support locks).
-EMEQ_HUB_WEBHOOK_LOCK_STORE=redis
+QOPLI_WEBHOOK_LOCK_STORE=redis
 # How long one delivery may hold that lock.
-EMEQ_HUB_WEBHOOK_LOCK_SECONDS=30
+QOPLI_WEBHOOK_LOCK_SECONDS=30
 # Relative path on YOUR host only (no https://…). Empty = omit return_url.
-EMEQ_HUB_OAUTH_RETURN_PATH=/settings/integrations?oauth=1
+QOPLI_OAUTH_RETURN_PATH=/settings/integrations?oauth=1
 # Booking documents? See "Booking documents" below.
-EMEQ_HUB_BOOKING_CONNECTION=
-EMEQ_HUB_BOOKING_LOCK_STORE=redis
+QOPLI_BOOKING_CONNECTION=
+QOPLI_BOOKING_LOCK_STORE=redis
 ```
 
 ### Checklist
 
-1. Publish config + migrations (`hub:install` or tags above).
-2. Set `EMEQ_HUB_*` in `.env`.
+1. Publish config + migrations (`qopli:install` or tags above).
+2. Set `QOPLI_*` in `.env`.
 3. Bind `ResolvesAccountId` (`accountId()` + `displayName()`).
 4. Receiving Hub webhooks? Bind `ResolvesWebhookAccount`, register the route and
    migrate `webhook_calls` — [`docs/webhooks.md`](docs/webhooks.md). The package
    does **not** auto-run migrations.
 5. Booking documents? Migrate `hub_documents` onto the database that holds them
-   and set `hub.booking.connection` when that is not your default —
+   and set `qopli.booking.connection` when that is not your default —
    [Booking documents](#booking-documents).
-6. Run `php artisan hub:doctor` — see [Checking the wiring](#checking-the-wiring).
+6. Run `php artisan qopli:doctor` — see [Checking the wiring](#checking-the-wiring).
 
 ### Checking the wiring
 
 ```bash
-php artisan hub:doctor          # configuration only, no network
-php artisan hub:doctor --ping   # also calls Hub with the configured PAT
+php artisan qopli:doctor          # configuration only, no network
+php artisan qopli:doctor --ping   # also calls Hub with the configured PAT
 ```
 
 It reads exactly what this application booted with and reports per check:
@@ -73,7 +73,7 @@ by taking and releasing a throwaway lock, so the `database` store missing its
 `cache_locks` table fails here instead of at the first booking —
 `ResolvesAccountId` / `ResolvesWebhookAccount` bindings, the `hub_documents`
 table (and whether it carries the trace and accounting-change columns) on the
-connection `hub.booking.connection` names, the `webhook-client` entry and its
+connection `qopli.booking.connection` names, the `webhook-client` entry and its
 signing secret, `webhook_calls` on the default connection, the BFF middleware
 stack and the OAuth return path.
 
@@ -86,11 +86,11 @@ also exist on the connection `ResolvesWebhookAccount::prepare()` binds, and the
 command can only inspect the default connection. Check that one yourself —
 [`docs/webhooks.md`](docs/webhooks.md).
 
-The package registers auth-protected routes when `EMEQ_HUB_ROUTES=true`
+The package registers auth-protected routes when `QOPLI_ROUTES=true`
 (default `false`). Middleware must be non-empty **and carry an `auth`-family
 entry** — exactly `auth`, `auth:*` or `auth.basic` (case-sensitive;
 `auth.session` does not count). Otherwise boot fails. If your auth middleware is
-named something else (`tenant.auth`), set `hub.routes.allow_unauthenticated` to
+named something else (`tenant.auth`), set `qopli.routes.allow_unauthenticated` to
 `true` to declare that deliberate.
 
 | Method | Path | Action |
@@ -102,10 +102,10 @@ named something else (`tenant.auth`), set `hub.routes.allow_unauthenticated` to
 `url`. To open the page at one provider, send `{"provider": "microsoft"}`. Hub
 checks that the consumer can connect it and answers 422 otherwise; the route
 itself only checks that it is a string of at most 64 characters. Users manage every provider (connect / disconnect / status) on Hub —
-do not re-implement per-provider OAuth in your app. Use `Hub::oauth()` /
-`Hub::connections()` only for server-side automation.
+do not re-implement per-provider OAuth in your app. Use `Qopli::oauth()` /
+`Qopli::connections()` only for server-side automation.
 
-Set `EMEQ_HUB_OAUTH_RETURN_PATH` to a path on **your** host (or leave empty).
+Set `QOPLI_OAUTH_RETURN_PATH` to a path on **your** host (or leave empty).
 The SDK never assumes an app-specific URL.
 
 ## Account binding
@@ -113,7 +113,7 @@ The SDK never assumes an app-specific URL.
 Bind your tenant → Hub `external_id` server-side:
 
 ```php
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
 
 class HubAccountIdResolver implements ResolvesAccountId
 {
@@ -138,7 +138,7 @@ user. Throw from it (e.g. `abort(403)`) to deny the session. Unbound, the
 connect-session route sends none of them.
 
 ```php
-use Emeq\HubSdk\Contracts\ResolvesConnectSessionContext;
+use Qopli\SdkLaravel\Contracts\ResolvesConnectSessionContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 class HubConnectSessionContext implements ResolvesConnectSessionContext
@@ -157,8 +157,8 @@ class HubConnectSessionContext implements ResolvesConnectSessionContext
 ## Inbound Hub webhooks
 
 Spatie `webhook-client` bases live in the SDK; apps only wire tenancy + handlers.
-One published file: `config/hub.php` — at boot the package upserts the Hub entry
-into Spatie’s `webhook-client.configs` from `hub.webhook.*`. Listen for these
+One published file: `config/qopli.php` — at boot the package upserts the Hub entry
+into Spatie’s `webhook-client.configs` from `qopli.webhook.*`. Listen for these
 rather than cargo-culting empty profile/job subclasses:
 
 | Event | When |
@@ -177,7 +177,7 @@ silently**), and deduplication: [`docs/webhooks.md`](docs/webhooks.md).
 
 ## Booking documents
 
-`Hub::accounting()->createDocument()` is the raw call. Everything below it —
+`Qopli::accounting()->createDocument()` is the raw call. Everything below it —
 the ledger, the retry policy, the backlog, the batch loop — ships here, and
 three interfaces are what you implement.
 
@@ -193,8 +193,8 @@ retry rules.
 ### Booking one document
 
 ```php
-use Emeq\HubSdk\Booking\BookingOutcome;
-use Emeq\HubSdk\Booking\DocumentBooker;
+use Qopli\SdkLaravel\Booking\BookingOutcome;
+use Qopli\SdkLaravel\Booking\DocumentBooker;
 
 $record = app(DocumentBooker::class)->book(
     $this->mapper->toDocument($invoice),      // your mapping, your models
@@ -209,7 +209,7 @@ transaction can deadlock or time out on the ledger's locks and roll back a
 posting; see the 0.35.0 known limits in the changelog.
 
 Mapping stays in your app: what a sales invoice looks like is your data model.
-Throw `Emeq\HubSdk\Exceptions\DocumentNotBookable` from your mapper for
+Throw `Qopli\SdkLaravel\Exceptions\DocumentNotBookable` from your mapper for
 documents that can never be sent (a draft, a missing party) — nothing is sent
 and nothing is recorded.
 
@@ -294,9 +294,9 @@ Implement `ResolvesBookableDocument` once — find the record, authorise it, map
 it — and `BookingRunner` answers for one document or a batch:
 
 ```php
-use Emeq\HubSdk\Booking\BookableDocument;
-use Emeq\HubSdk\Booking\Contracts\ResolvesBookableDocument;
-use Emeq\HubSdk\Exceptions\DocumentNotAuthorized;
+use Qopli\SdkLaravel\Booking\BookableDocument;
+use Qopli\SdkLaravel\Booking\Contracts\ResolvesBookableDocument;
+use Qopli\SdkLaravel\Exceptions\DocumentNotAuthorized;
 
 class BookableDocuments implements ResolvesBookableDocument
 {
@@ -322,7 +322,7 @@ $results = app(BookingRunner::class)->book($request->documents());   // stops on
 $checks  = app(BookingRunner::class)->check($request->documents());  // free, catches most refusals
 ```
 
-A batch stops once `hub.booking.batch_seconds` is spent and returns fewer
+A batch stops once `qopli.booking.batch_seconds` is spent and returns fewer
 results than asked. Repeat with the remainder — safe, because an already-posted
 document is never sent twice.
 
@@ -376,9 +376,9 @@ does not badge itself seconds later.
 
 ```env
 # Off if you write the columns yourself. Off also means the filter stays empty.
-EMEQ_HUB_BOOKING_RECORD_ACCOUNTING_CHANGES=true
+QOPLI_BOOKING_RECORD_ACCOUNTING_CHANGES=true
 # How long after a booking a change still counts as that write's echo.
-EMEQ_HUB_BOOKING_ECHO_WINDOW_SECONDS=300
+QOPLI_BOOKING_ECHO_WINDOW_SECONDS=300
 ```
 
 A ledger without the three columns — a consumer that books nothing, or one on a
@@ -410,24 +410,24 @@ name it. `DocumentBookingFailed` covers outcomes that are not alike — read
 
 ```env
 # Connection holding hub_documents. Empty = your default connection.
-EMEQ_HUB_BOOKING_CONNECTION=tenant
+QOPLI_BOOKING_CONNECTION=tenant
 # Cache store serializing attempts on one document. Empty = default (must lock).
-EMEQ_HUB_BOOKING_LOCK_STORE=redis
-EMEQ_HUB_BOOKING_LOCK_SECONDS=40
-EMEQ_HUB_BOOKING_BATCH_SECONDS=60
-EMEQ_HUB_BOOKING_PAGE_LENGTH=25
+QOPLI_BOOKING_LOCK_STORE=redis
+QOPLI_BOOKING_LOCK_SECONDS=40
+QOPLI_BOOKING_BATCH_SECONDS=60
+QOPLI_BOOKING_PAGE_LENGTH=25
 ```
 
-`EMEQ_HUB_BOOKING_LOCK_SECONDS` must exceed `EMEQ_HUB_TIMEOUT`, and booking
+`QOPLI_BOOKING_LOCK_SECONDS` must exceed `QOPLI_TIMEOUT`, and booking
 refuses to run when it does not: a lock that expires while the send is still in
 flight lets a second attempt start alongside the first. Leave room for
 attachment rendering on top of the timeout.
 
-Publish `hub-migrations` and migrate `hub_documents` onto the database that
+Publish `qopli-migrations` and migrate `hub_documents` onto the database that
 holds the documents it tracks — the backlog joins the two, so they cannot live
 on separate connections. A ledger on the wrong connection reads as "not booked
 yet", and the next run posts a duplicate into a real administration. Every
-backlog query runs on `hub.booking.connection`, not on your default connection,
+backlog query runs on `qopli.booking.connection`, not on your default connection,
 so the source builders `ProvidesBacklogSources` hands back have to be readable
 from there.
 
@@ -465,7 +465,7 @@ you to update.
 
 This package only writes copy for outcomes it decides alone — the bookkeeping
 was unreachable, a booking is already running, the attachment failed to render.
-Those ship in `en` and `nl`; `php artisan vendor:publish --tag=hub-translations`
+Those ship in `en` and `nl`; `php artisan vendor:publish --tag=qopli-translations`
 to reword them.
 
 Publishing an `error.<code>` key takes a code back: where the key exists it wins
@@ -475,31 +475,31 @@ per code, not wholesale, or you freeze copy that Hub keeps improving.
 ## Usage
 
 ```php
-use Emeq\HubSdk\Facades\Hub;
+use Qopli\SdkLaravel\Facades\Qopli;
 
-$providers = Hub::integrations()->list(); // data-driven
-$init = Hub::oauth()->init($providers[0]['key'], returnUrl: $url);
+$providers = Qopli::integrations()->list(); // data-driven
+$init = Qopli::oauth()->init($providers[0]['key'], returnUrl: $url);
 
-Hub::accounts()->create('tenant-1', 'Acme B.V.'); // treat 409 as "already exists"
-Hub::connections()->delete($connectionId);
+Qopli::accounts()->create('tenant-1', 'Acme B.V.'); // treat 409 as "already exists"
+Qopli::connections()->delete($connectionId);
 
 // Canonical accounting — Hub picks the partner adapter.
 // Idempotency-Key is required on create (passed as $idempotencyKey). Derive it
 // from the document's external_id so a retry presents the same key; a fresh
 // uuid per call books the document twice.
-Hub::accounting()->validateDocument($payload);
-Hub::accounting()->createDocument($payload, idempotencyKey: $payload['external_id']);
-Hub::accounting()->capabilities();
+Qopli::accounting()->validateDocument($payload);
+Qopli::accounting()->createDocument($payload, idempotencyKey: $payload['external_id']);
+Qopli::accounting()->capabilities();
 
 // Collection reads are cursor-paginated and return an AccountingPage.
-$page = Hub::accounting()->documents(['type' => 'sales_invoice']);
+$page = Qopli::accounting()->documents(['type' => 'sales_invoice']);
 
 foreach ($page->items as $document) {
     // …
 }
 
 while ($page->hasMore()) {
-    $page = Hub::accounting()->documents([
+    $page = Qopli::accounting()->documents([
         'type' => 'sales_invoice',
         'cursor' => $page->nextCursor,
     ]);
@@ -514,38 +514,38 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 
 | SDK | Hub |
 |---|---|
-| `Hub::accounts()->create(...)` | `POST /v1/accounts` |
-| `Hub::integrations()->list(...)` | `GET /v1/integrations` |
-| `Hub::connectSessions()->create(...)` | `POST /v1/connect-sessions` (`provider:` opens the page at one provider) |
-| `Hub::oauth()->init($provider, ...)` | `POST /v1/oauth/{provider}/init` |
-| `Hub::connections()->create($accountId, $provider)` | `POST /v1/connections` |
-| `Hub::connections()->get($id)` | `GET /v1/connections/{id}` |
-| `Hub::connections()->delete($id)` | `DELETE /v1/connections/{id}` |
-| `Hub::accounting()->validateDocument(...)` | `POST /v1/accounting/documents/validate` |
-| `Hub::accounting()->createDocument(..., $idempotencyKey)` | `POST /v1/accounting/documents` |
-| `Hub::accounting()->deleteDocument($externalId, $type)` | `DELETE /v1/accounting/documents/{external_id}` (`accounting:write`) |
-| `Hub::accounting()->documents(...)` | `GET /v1/accounting/documents` |
-| `Hub::accounting()->bankStatements(...)` | `GET /v1/accounting/bank-statements` |
-| `Hub::accounting()->openItems($externalIds)` | `GET /v1/accounting/open-items` (1 to 100 ids; payment terms for analysis, never a paid flag) |
-| `Hub::accounting()->ledgerAccounts(...)` | `GET /v1/accounting/ledger-accounts` |
-| `Hub::accounting()->taxCodes(...)` | `GET /v1/accounting/tax-codes` |
-| `Hub::accounting()->customers(...)` | `GET /v1/accounting/customers` |
-| `Hub::accounting()->suppliers(...)` | `GET /v1/accounting/suppliers` |
-| `Hub::accounting()->capabilities()` | `GET /v1/accounting/capabilities` |
-| `Hub::accounting()->referenceData()` | `GET /v1/accounting/reference-data` |
-| `Hub::accounting()->mapping()` / `updateMapping(...)` | `GET` / `PUT /v1/accounting/mapping` |
-| `Hub::accounting()->sync(...)` | `POST /v1/accounting/sync` |
-| `Hub::itheorie()->courses($page, $limit)` | `GET /v1/itheorie/courses` |
-| `Hub::itheorie()->course($id)` | `GET /v1/itheorie/courses/{course}` |
-| `Hub::itheorie()->createPurchase($payload, $idempotencyKey)` | `POST /v1/itheorie/purchases` |
-| `Hub::itheorie()->purchase($id)` | `GET /v1/itheorie/purchases/{purchase}` |
-| `Hub::itheorie()->student($accessCode)` | `GET /v1/itheorie/students/{accessCode}` |
-| `Hub::itheorie()->studentDetailed($accessCode)` | `GET /v1/itheorie/students/{accessCode}/detailed` |
-| `Hub::extraction()->putProfileVersion($key, $version, $schema, $instructions)` | `PUT /v1/extraction/profiles/{key}/versions/{version}` |
-| `Hub::extraction()->runText($profile, $version, $text, $idempotencyKey)` | `POST /v1/extraction/runs` |
-| `Hub::extraction()->runFile($profile, $version, $contents, $filename, $idempotencyKey)` | `POST /v1/extraction/runs` (multipart) |
-| `Hub::extraction()->getRun($runId)` | `GET /v1/extraction/runs/{run}` |
-| `Hub::mail()->send($message, $idempotencyKey)` | `POST /v1/mail/send` (`mail:write`; returns Hub's `202` body) |
+| `Qopli::accounts()->create(...)` | `POST /v1/accounts` |
+| `Qopli::integrations()->list(...)` | `GET /v1/integrations` |
+| `Qopli::connectSessions()->create(...)` | `POST /v1/connect-sessions` (`provider:` opens the page at one provider) |
+| `Qopli::oauth()->init($provider, ...)` | `POST /v1/oauth/{provider}/init` |
+| `Qopli::connections()->create($accountId, $provider)` | `POST /v1/connections` |
+| `Qopli::connections()->get($id)` | `GET /v1/connections/{id}` |
+| `Qopli::connections()->delete($id)` | `DELETE /v1/connections/{id}` |
+| `Qopli::accounting()->validateDocument(...)` | `POST /v1/accounting/documents/validate` |
+| `Qopli::accounting()->createDocument(..., $idempotencyKey)` | `POST /v1/accounting/documents` |
+| `Qopli::accounting()->deleteDocument($externalId, $type)` | `DELETE /v1/accounting/documents/{external_id}` (`accounting:write`) |
+| `Qopli::accounting()->documents(...)` | `GET /v1/accounting/documents` |
+| `Qopli::accounting()->bankStatements(...)` | `GET /v1/accounting/bank-statements` |
+| `Qopli::accounting()->openItems($externalIds)` | `GET /v1/accounting/open-items` (1 to 100 ids; payment terms for analysis, never a paid flag) |
+| `Qopli::accounting()->ledgerAccounts(...)` | `GET /v1/accounting/ledger-accounts` |
+| `Qopli::accounting()->taxCodes(...)` | `GET /v1/accounting/tax-codes` |
+| `Qopli::accounting()->customers(...)` | `GET /v1/accounting/customers` |
+| `Qopli::accounting()->suppliers(...)` | `GET /v1/accounting/suppliers` |
+| `Qopli::accounting()->capabilities()` | `GET /v1/accounting/capabilities` |
+| `Qopli::accounting()->referenceData()` | `GET /v1/accounting/reference-data` |
+| `Qopli::accounting()->mapping()` / `updateMapping(...)` | `GET` / `PUT /v1/accounting/mapping` |
+| `Qopli::accounting()->sync(...)` | `POST /v1/accounting/sync` |
+| `Qopli::itheorie()->courses($page, $limit)` | `GET /v1/itheorie/courses` |
+| `Qopli::itheorie()->course($id)` | `GET /v1/itheorie/courses/{course}` |
+| `Qopli::itheorie()->createPurchase($payload, $idempotencyKey)` | `POST /v1/itheorie/purchases` |
+| `Qopli::itheorie()->purchase($id)` | `GET /v1/itheorie/purchases/{purchase}` |
+| `Qopli::itheorie()->student($accessCode)` | `GET /v1/itheorie/students/{accessCode}` |
+| `Qopli::itheorie()->studentDetailed($accessCode)` | `GET /v1/itheorie/students/{accessCode}/detailed` |
+| `Qopli::extraction()->putProfileVersion($key, $version, $schema, $instructions)` | `PUT /v1/extraction/profiles/{key}/versions/{version}` |
+| `Qopli::extraction()->runText($profile, $version, $text, $idempotencyKey)` | `POST /v1/extraction/runs` |
+| `Qopli::extraction()->runFile($profile, $version, $contents, $filename, $idempotencyKey)` | `POST /v1/extraction/runs` (multipart) |
+| `Qopli::extraction()->getRun($runId)` | `GET /v1/extraction/runs/{run}` |
+| `Qopli::mail()->send($message, $idempotencyKey)` | `POST /v1/mail/send` (`mail:write`; returns Hub's `202` body) |
 
 `$provider` is a free string (Hub discovery `key`) — no SDK allowlist.
 Account context uses `X-Account-Id` / `account_external_id` from
@@ -577,7 +577,7 @@ Extraction needs no credentials from the customer. Switch it on per Account
 with a plain connection; a second active one answers `409 connection_exists`:
 
 ```php
-Hub::connections()->create($accountId, 'extraction');
+Qopli::connections()->create($accountId, 'extraction');
 ```
 
 A profile version belongs to your Consumer, not to an Account, so it sends no
@@ -587,7 +587,7 @@ instead of `201`; a different schema under an existing version answers `409
 profile_version_conflict`.
 
 ```php
-Hub::extraction()->putProfileVersion('timesheet', 1, [
+Qopli::extraction()->putProfileVersion('timesheet', 1, [
     'type' => 'object',
     'properties' => [
         'employee' => ['type' => 'string'],
@@ -608,9 +608,9 @@ invents an `Idempotency-Key`; derive it from something stable on your side, so
 a retry returns the same `run_id` instead of starting a second run:
 
 ```php
-$run = Hub::extraction()->runText('timesheet', 1, $pastedText, idempotencyKey: "timesheet-{$upload->id}");
+$run = Qopli::extraction()->runText('timesheet', 1, $pastedText, idempotencyKey: "timesheet-{$upload->id}");
 
-$run = Hub::extraction()->runFile(
+$run = Qopli::extraction()->runFile(
     'timesheet',
     1,
     file_get_contents($path),
@@ -637,16 +637,16 @@ nothing. If you missed a webhook, fetch the
 run instead of starting a new one under a new key, which is a second paid run:
 
 ```php
-$run = Hub::extraction()->getRun($runId);
+$run = Qopli::extraction()->getRun($runId);
 ```
 
 Hub sends a webhook when a run ends. It only reports that the run is done; fetch
 the result with `getRun()` within 24 hours. Claim both events in your job:
 
 ```php
-use Emeq\HubSdk\Webhooks\HubWebhookEnvelope;
-use Emeq\HubSdk\Webhooks\HubWebhookEvent;
-use Emeq\HubSdk\Webhooks\ProcessHubWebhookJob;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
+use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
+use Qopli\SdkLaravel\Webhooks\ProcessHubWebhookJob;
 
 class ProcessHubWebhook extends ProcessHubWebhookJob
 {
@@ -660,7 +660,7 @@ class ProcessHubWebhook extends ProcessHubWebhookJob
 
     protected function onEvent(HubWebhookEnvelope $envelope, ?string $eventId, ?string $requestId): void
     {
-        // completed: Hub::extraction()->getRun($envelope->data['run_id'], $envelope->accountId)
+        // completed: Qopli::extraction()->getRun($envelope->data['run_id'], $envelope->accountId)
         // failed: $envelope->data['reason']
     }
 }
@@ -673,19 +673,19 @@ failure; the list can grow. After a Hub worker restart a run's webhook can
 arrive twice with the same event id, which the package's deduplication already
 drops.
 
-Every request carries `User-Agent: emeq-hub-sdk/{version} php/{version}
+Every request carries `User-Agent: qopli-sdk-laravel/{version} php/{version}
 laravel/{version}` and `X-Emeq-Sdk-Version`, so Hub can tell which consumers run
 which release. `Support\SdkIdentity::version()` reads the same value from
 Composer's installed manifest.
 
-`HubConnector` reads `hub.base_url`, `hub.pat` and `hub.timeout` when it sends,
+`HubConnector` reads `qopli.base_url`, `qopli.pat` and `qopli.timeout` when it sends,
 not when the container built it. Config swapped per tenant at runtime therefore
 takes effect on the next call — the connector stays a singleton, so a mock
 client registered on it still intercepts everything.
 
 ## Errors
 
-Failed Hub responses throw `Emeq\HubSdk\Exceptions\HubException` (or a subclass).
+Failed Hub responses throw `Qopli\SdkLaravel\Exceptions\HubException` (or a subclass).
 Envelope fields map to public properties: `error`, `category`, `requestId`, `status`.
 
 | HTTP / category | Exception |
@@ -698,7 +698,7 @@ Envelope fields map to public properties: `error`, `category`, `requestId`, `sta
 | 409 `purchase_in_flight` | `PurchaseInFlight` |
 | 409 `document_delete_rejected` | `DocumentDeleteRejected` (`upstreamError`, `upstreamStatus`) |
 | ≥ 500 | `ServerException` |
-| Missing `EMEQ_HUB_*`, unresolvable account id, bad `return_path`, non-lockable cache store | `MissingConfigurationException` (503) |
+| Missing `QOPLI_*`, unresolvable account id, bad `return_path`, non-lockable cache store | `MissingConfigurationException` (503) |
 
 Every SDK failure is a `HubException` — configuration mistakes included, so
 `catch (HubException $e)` around SDK calls is sufficient.
@@ -730,7 +730,7 @@ code, so never generate a new one on retry.
 
 ### Sending mail
 
-`Hub::mail()->send()` sends through the account's mail connection. The call names
+`Qopli::mail()->send()` sends through the account's mail connection. The call names
 no provider, so a new mail provider in Hub needs no change in your code or your
 token. The PAT needs `mail:write` (or `*`). The `$message` array is
 Hub's body as is: `provider` (optional), `to` (required), `cc`, `bcc`, `reply_to`, `from`, `subject`,
@@ -744,7 +744,7 @@ through. The provider accepted the mail then; that does not prove delivery.
 
 Leave `provider` out and Hub uses the account's only active mail connection.
 With more than one, Hub answers `409 ambiguous_mail_provider`. Send `provider`
-(a `key` from `Hub::integrations()` with `mail.send` in its `capabilities`), or
+(a `key` from `Qopli::integrations()` with `mail.send` in its `capabilities`), or
 let the user keep one mail connection on the Hub connect page. The SDK does not
 keep the `providers` list Hub sends with that 409.
 
@@ -789,14 +789,14 @@ without steering the client's auth handling.
 
 - **PAT in the browser** — always call Hub from your Laravel backend via this SDK.
 - **Account id from the client** — never trust `X-Account-Id` / `account_external_id` from the request; derive via `ResolvesAccountId`.
-- **`Hub::connections()` is PAT-scoped, not account-scoped** — Hub resolves `/v1/connections/{id}` against the Consumer behind your token and ignores account context, so `get()` / `delete()` reach every connection of every account you own. Verify ownership yourself; never forward a connection id straight from a request.
+- **`Qopli::connections()` is PAT-scoped, not account-scoped** — Hub resolves `/v1/connections/{id}` against the Consumer behind your token and ignores account context, so `get()` / `delete()` reach every connection of every account you own. Verify ownership yourself; never forward a connection id straight from a request.
 - **Connection ids are the `con_…` public id** — the value `integrations()->list()`, `oauth()->init()` and the `connection_revoked` webhook hand back. Hub's numeric key is internal; do not store it. (Hub only started accepting the public id here in August 2026 — older Hub deployments return a 500.)
 - **`documents()` needs a `type`** — Hub rejects the collection read without it (`400 invalid_query`, category `VALIDATION_ERROR`, so the SDK raises `ValidationException`). Valid: `sales_invoice`, `purchase_invoice`, `income`, `expense`, `credit_note`.
 - **Hardcoded providers** — render what `integrations()->list()` returns; no `if ($provider === 'exact')`.
 - **Partner SDKs in the consumer** — do not require `emeq/exact-api` here; those are Hub-internal.
 - **`return_url`** — snake_case on the wire; build the URL server-side from your host (open-redirect guard on the Hub).
 - **Idempotency** — `createDocument` requires a key that survives a retry. Stable means *same document, same key*, not one key per process: `external_id` is the canonical document key and the intended source. A fresh `Str::uuid()` per call cancels the header out — the retry after a timeout gets a new key and books the same document a second time.
-- **A validation finding's `blocking` field is optional — absent is not `false`.** Some `warning`-severity findings reject the booking anyway (Hub says so in their own `message`); `blocking` is the field meant to replace parsing that text. Read it via `Emeq\HubSdk\Resources\Finding::isBlocking($finding)`, which answers `null` — never a guessed `false` — when the key is missing (an undeployed or older Hub) or not a boolean. Never derive it from `severity` yourself.
+- **A validation finding's `blocking` field is optional — absent is not `false`.** Some `warning`-severity findings reject the booking anyway (Hub says so in their own `message`); `blocking` is the field meant to replace parsing that text. Read it via `Qopli\SdkLaravel\Resources\Finding::isBlocking($finding)`, which answers `null` — never a guessed `false` — when the key is missing (an undeployed or older Hub) or not a boolean. Never derive it from `severity` yourself.
 
 ## Testing your integration
 
@@ -826,12 +826,12 @@ afterEach(fn () => MockClient::destroyGlobal());
 ### Canonical fixtures
 
 Inventing accounting payloads makes a test green against a shape Hub never
-sends. `Emeq\HubSdk\Testing\HubMock` ships responses captured from a live Hub
+sends. `Qopli\SdkLaravel\Testing\HubMock` ships responses captured from a live Hub
 against a connected provider, redacted — the SDK's own tests read the same
 files:
 
 ```php
-use Emeq\HubSdk\Testing\HubMock;
+use Qopli\SdkLaravel\Testing\HubMock;
 
 MockClient::global(HubMock::accounting()); // every read plus sync, at once
 
@@ -926,19 +926,19 @@ MockClient::global(['*/v1/mail/send' => HubMock::mailboxNotEnabled()]);
 
 ### Testing inbound webhooks
 
-`Emeq\HubSdk\Testing\FakeHubWebhook` builds a signed envelope, so a consumer
+`Qopli\SdkLaravel\Testing\FakeHubWebhook` builds a signed envelope, so a consumer
 test no longer hand-rolls `hash_hmac('sha256', $body, $secret)` next to an
 invented payload array:
 
 ```php
-use Emeq\HubSdk\Testing\FakeHubWebhook;
+use Qopli\SdkLaravel\Testing\FakeHubWebhook;
 
 $fake = FakeHubWebhook::salesInvoiceChanged(accountId: '47');
 
 $this->postJson(
-    '/webhooks/emeq-hub',
+    '/webhooks/qopli',
     json_decode($fake->body(), true),
-    $fake->headers(config('hub.webhook.secret')),
+    $fake->headers(config('qopli.webhook.secret')),
 )->assertOk();
 ```
 
@@ -974,7 +974,7 @@ installs and configures the SDK against your tenant model:
   your app, and the test that decides it: who has to act when this changes?
 - [Consumer onboarding](https://github.com/yusufkaracaburun/emeq-hub/blob/master/docs/consumer-onboarding.md) — Hub admin + consumer invariants (B1–B4)
 - [Consumer integration guide](https://github.com/yusufkaracaburun/emeq-hub/blob/master/docs/consumer-integration-guide.md) — flows, payloads, accounting, webhooks, agent prompts
-- Hub OpenAPI UI: `{EMEQ_HUB_BASE}/docs/api` — same spec committed as
+- Hub OpenAPI UI: `{QOPLI_BASE}/docs/api` — same spec committed as
   [`api.json`](https://github.com/yusufkaracaburun/emeq-hub/blob/master/api.json),
   so contract changes are visible as a diff. Request bodies are derived from Hub
   form requests and are reliable; response schemas are still thin for endpoints

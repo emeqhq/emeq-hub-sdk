@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Exceptions\AuthorizationException;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\ServerException;
-use Emeq\HubSdk\Exceptions\ValidationException;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Mail\SendMailRequest;
-use Emeq\HubSdk\Hub;
+use Qopli\SdkLaravel\Exceptions\AuthorizationException;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\ServerException;
+use Qopli\SdkLaravel\Exceptions\ValidationException;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Mail\SendMailRequest;
+use Qopli\SdkLaravel\Qopli;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 
@@ -34,7 +34,7 @@ function failedSend(MockResponse $response): HubException
     app(HubConnector::class)->withMockClient(new MockClient([SendMailRequest::class => $response]));
 
     try {
-        app(Hub::class)->mail()->send(mailMessage(), 'message-42', 'tenant-1');
+        app(Qopli::class)->mail()->send(mailMessage(), 'message-42', 'tenant-1');
     } catch (HubException $e) {
         return $e;
     }
@@ -48,7 +48,7 @@ it('sends a mail with the account and idempotency key and returns the accepted s
 
     app(HubConnector::class)->withMockClient($mock);
 
-    expect(app(Hub::class)->mail()->send(mailMessage(), 'message-42', 'tenant-1'))->toBe($accepted);
+    expect(app(Qopli::class)->mail()->send(mailMessage(), 'message-42', 'tenant-1'))->toBe($accepted);
 
     $mock->assertSent(function (SendMailRequest $request): bool {
         return $request->getMethod()->value === 'POST'
@@ -66,7 +66,7 @@ it('passes a chosen provider through in the body', function (): void {
 
     app(HubConnector::class)->withMockClient($mock);
 
-    app(Hub::class)->mail()->send(['provider' => 'microsoft', ...mailMessage()], 'message-42', 'tenant-1');
+    app(Qopli::class)->mail()->send(['provider' => 'microsoft', ...mailMessage()], 'message-42', 'tenant-1');
 
     $mock->assertSent(fn (SendMailRequest $request): bool => $request->body()->all()['provider'] === 'microsoft');
 });

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * Copy voor de uitkomsten die dit package zélf bepaalt — de gevallen waarin Hub
- * geen antwoord gaf om te tonen. Publiceer `hub-translations` om ze te
+ * geen antwoord gaf om te tonen. Publiceer `qopli-translations` om ze te
  * herschrijven.
  *
  * Wat Hub wél beantwoordde, toont de SDK met Hubs eigen bericht. Dat noemt de

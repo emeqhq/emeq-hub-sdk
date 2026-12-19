@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http;
+namespace Qopli\SdkLaravel\Http;
 
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
-use Emeq\HubSdk\Http\Middleware\MapHubErrors;
-use Emeq\HubSdk\Support\SdkIdentity;
 use Illuminate\Support\Facades\Config;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Http\Middleware\MapHubErrors;
+use Qopli\SdkLaravel\Support\SdkIdentity;
 use Saloon\Contracts\Authenticator;
 use Saloon\Http\Auth\TokenAuthenticator;
 use Saloon\Http\Connector;
@@ -26,7 +26,7 @@ class HubConnector extends Connector
 
     public function resolveBaseUrl(): string
     {
-        $base = mb_rtrim($this->baseUrl ?? $this->configuredString('hub.base_url'), '/');
+        $base = mb_rtrim($this->baseUrl ?? $this->configuredString('qopli.base_url'), '/');
 
         if ($base === '') {
             throw MissingConfigurationException::missingBaseUrl();
@@ -37,7 +37,7 @@ class HubConnector extends Connector
 
     protected function defaultAuth(): ?Authenticator
     {
-        $pat = $this->pat ?? $this->configuredString('hub.pat');
+        $pat = $this->pat ?? $this->configuredString('qopli.pat');
 
         if ($pat === '') {
             throw MissingConfigurationException::missingPat();
@@ -79,7 +79,7 @@ class HubConnector extends Connector
 
     private function configuredTimeout(): int
     {
-        $value = Config::get('hub.timeout');
+        $value = Config::get('qopli.timeout');
 
         return is_numeric($value) ? (int) $value : 30;
     }

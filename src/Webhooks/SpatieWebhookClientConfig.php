@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Webhooks;
+namespace Qopli\SdkLaravel\Webhooks;
 
 use Spatie\WebhookClient\Models\WebhookCall;
 use Spatie\WebhookClient\SignatureValidator\DefaultSignatureValidator;
@@ -15,7 +15,7 @@ final class SpatieWebhookClientConfig
         string $signingSecret,
         string $profileClass = HubWebhookProfile::class,
         string $jobClass = ProcessHubWebhookJob::class,
-        string $name = 'emeq-hub',
+        string $name = 'qopli',
     ): array {
         return [
             'name' => $name,

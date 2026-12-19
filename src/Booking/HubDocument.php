@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking;
+namespace Qopli\SdkLaravel\Booking;
 
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
 
 /**
  * @property int $id
@@ -92,7 +92,7 @@ class HubDocument extends Model
 
     public function getConnectionName(): ?string
     {
-        $connection = config('hub.booking.connection');
+        $connection = config('qopli.booking.connection');
 
         return is_string($connection) && $connection !== ''
             ? $connection

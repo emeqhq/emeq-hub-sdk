@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Support;
+namespace Qopli\SdkLaravel\Support;
 
 use InvalidArgumentException;
 
@@ -11,11 +11,11 @@ final class HubRouteMiddleware
     /** @return list<string> */
     public static function validated(): array
     {
-        $middleware = self::normalize(config('hub.routes.middleware'));
+        $middleware = self::normalize(config('qopli.routes.middleware'));
 
         self::assertNotEmpty($middleware);
 
-        if (! (bool) config('hub.routes.allow_unauthenticated', false)) {
+        if (! (bool) config('qopli.routes.allow_unauthenticated', false)) {
             self::assertAuthenticated($middleware);
         }
 
@@ -45,7 +45,7 @@ final class HubRouteMiddleware
     {
         if ($middleware === []) {
             throw new InvalidArgumentException(
-                'hub.routes.middleware must not be empty when hub.routes.enabled is true.',
+                'qopli.routes.middleware must not be empty when qopli.routes.enabled is true.',
             );
         }
     }
@@ -60,9 +60,9 @@ final class HubRouteMiddleware
         }
 
         throw new InvalidArgumentException(
-            'hub.routes.middleware carries no auth middleware ("auth", "auth:sanctum", …). '
+            'qopli.routes.middleware carries no auth middleware ("auth", "auth:sanctum", …). '
             .'Refusing to register unauthenticated Hub BFF routes. '
-            .'Set hub.routes.allow_unauthenticated to true if your auth middleware is named differently.',
+            .'Set qopli.routes.allow_unauthenticated to true if your auth middleware is named differently.',
         );
     }
 

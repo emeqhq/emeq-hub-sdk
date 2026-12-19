@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Contracts\ResolvesWebhookAccount;
-use Emeq\HubSdk\Http\HubConnector;
-use Emeq\HubSdk\Http\Request\Integrations\ListIntegrationsRequest;
-use Emeq\HubSdk\Tests\Doubles\FixedAccountId;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Contracts\ResolvesWebhookAccount;
+use Qopli\SdkLaravel\Http\HubConnector;
+use Qopli\SdkLaravel\Http\Request\Integrations\ListIntegrationsRequest;
+use Qopli\SdkLaravel\Tests\Doubles\FixedAccountId;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 
 function healthyHub(): void
 {
-    config()->set('hub.webhook.secret', 'shared-secret');
-    config()->set('hub.booking.lock_seconds', 40);
+    config()->set('qopli.webhook.secret', 'shared-secret');
+    config()->set('qopli.booking.lock_seconds', 40);
 
     app()->bind(ResolvesAccountId::class, fn (): ResolvesAccountId => new FixedAccountId('tenant-1'));
     app()->bind(ResolvesWebhookAccount::class, fn (): ResolvesWebhookAccount => new class implements ResolvesWebhookAccount
@@ -35,46 +35,46 @@ function healthyHub(): void
 it('passes on a fully wired application', function (): void {
     healthyHub();
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('All checks passed.')
         ->assertSuccessful();
 });
 
 it('fails when the PAT and base url are missing', function (): void {
     healthyHub();
-    config()->set('hub.base_url', '');
-    config()->set('hub.pat', '');
+    config()->set('qopli.base_url', '');
+    config()->set('qopli.pat', '');
 
-    $this->artisan('hub:doctor')
-        ->expectsOutputToContain('EMEQ_HUB_BASE')
-        ->expectsOutputToContain('EMEQ_HUB_PAT')
+    $this->artisan('qopli:doctor')
+        ->expectsOutputToContain('QOPLI_BASE')
+        ->expectsOutputToContain('QOPLI_PAT')
         ->assertFailed();
 });
 
 it('fails when the base url is not an absolute URL', function (): void {
     healthyHub();
-    config()->set('hub.base_url', 'hub.emeq.nl');
+    config()->set('qopli.base_url', 'api.qopli.nl');
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('is not an absolute http(s) URL')
         ->assertFailed();
 });
 
 it('fails when the booking lock would expire while a send is in flight', function (): void {
     healthyHub();
-    config()->set('hub.timeout', 60);
-    config()->set('hub.booking.lock_seconds', 30);
+    config()->set('qopli.timeout', 60);
+    config()->set('qopli.booking.lock_seconds', 30);
 
-    $this->artisan('hub:doctor')
-        ->expectsOutputToContain('must exceed hub.timeout')
+    $this->artisan('qopli:doctor')
+        ->expectsOutputToContain('must exceed qopli.timeout')
         ->assertFailed();
 });
 
 it('fails when the webhook secret is empty while the endpoint is open', function (): void {
     healthyHub();
-    config()->set('hub.webhook.secret', '');
+    config()->set('qopli.webhook.secret', '');
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('webhook_callback_secret')
         ->assertFailed();
 });
@@ -83,7 +83,7 @@ it('warns instead of failing when the ledger was never migrated', function (): v
     healthyHub();
     Schema::drop('hub_documents');
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('Booking fails until the migration runs there')
         ->assertSuccessful();
 });
@@ -94,7 +94,7 @@ it('warns when the ledger predates the trace columns', function (): void {
         $table->dropColumn(['request_id', 'category']);
     });
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('add_trace_to_hub_documents_table')
         ->assertSuccessful();
 });
@@ -104,7 +104,7 @@ it('fails when nothing resolves the account id', function (): void {
     app()->forgetInstance(ResolvesAccountId::class);
     app()->offsetUnset(ResolvesAccountId::class);
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('Every account-scoped Hub call needs it')
         ->assertFailed();
 });
@@ -119,7 +119,7 @@ it('reaches Hub with the configured PAT when asked to ping', function (): void {
     ]);
     app(HubConnector::class)->withMockClient($mock);
 
-    $this->artisan('hub:doctor', ['--ping' => true])
+    $this->artisan('qopli:doctor', ['--ping' => true])
         ->expectsOutputToContain('1 integration(s) offered.')
         ->assertSuccessful();
 });
@@ -136,7 +136,7 @@ it('fails the ping when Hub rejects the PAT', function (): void {
     ]);
     app(HubConnector::class)->withMockClient($mock);
 
-    $this->artisan('hub:doctor', ['--ping' => true])
+    $this->artisan('qopli:doctor', ['--ping' => true])
         ->expectsOutputToContain('request_id req-7')
         ->assertFailed();
 });
@@ -145,7 +145,7 @@ it('fails when the cache store cannot actually take a lock', function (): void {
     healthyHub();
     config()->set('cache.default', 'database');
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('Run the framework cache_locks migration')
         ->assertFailed();
 });
@@ -155,9 +155,9 @@ it('still checks the lock stores when the ledger was never migrated', function (
     Schema::drop('hub_documents');
     config()->set('cache.default', 'database');
 
-    $this->artisan('hub:doctor')
+    $this->artisan('qopli:doctor')
         ->expectsOutputToContain('Booking fails until the migration runs there')
-        ->expectsOutputToContain('hub.booking.lock_store')
+        ->expectsOutputToContain('qopli.booking.lock_store')
         ->assertFailed();
 });
 
@@ -166,7 +166,7 @@ it('still checks the webhook lock store when the default connection is unreachab
     config()->set('database.connections.broken', ['driver' => 'sqlite', 'database' => '/nonexistent/hub.sqlite']);
     config()->set('database.default', 'broken');
 
-    $this->artisan('hub:doctor')
-        ->expectsOutputToContain('hub.webhook.lock_seconds')
+    $this->artisan('qopli:doctor')
+        ->expectsOutputToContain('qopli.webhook.lock_seconds')
         ->assertFailed();
 });

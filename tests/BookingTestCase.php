@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Tests;
+namespace Qopli\SdkLaravel\Tests;
 
-use Emeq\HubSdk\Backlog\Contracts\ProvidesBacklogSources;
-use Emeq\HubSdk\Booking\AccountingChangeRecorder;
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Tests\Doubles\FakeBacklogSources;
-use Emeq\HubSdk\Tests\Doubles\FixedAccountId;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Qopli\SdkLaravel\Backlog\Contracts\ProvidesBacklogSources;
+use Qopli\SdkLaravel\Booking\AccountingChangeRecorder;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Tests\Doubles\FakeBacklogSources;
+use Qopli\SdkLaravel\Tests\Doubles\FixedAccountId;
 
 abstract class BookingTestCase extends TestCase
 {
@@ -86,7 +86,7 @@ abstract class BookingTestCase extends TestCase
             'prefix' => '',
             'foreign_key_constraints' => true,
         ]);
-        config()->set('hub.booking.connection', 'tenant');
+        config()->set('qopli.booking.connection', 'tenant');
 
         DB::purge('tenant');
 

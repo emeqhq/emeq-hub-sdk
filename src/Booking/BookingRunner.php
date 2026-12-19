@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking;
+namespace Qopli\SdkLaravel\Booking;
 
 use Closure;
-use Emeq\HubSdk\Booking\Contracts\ResolvesBookableDocument;
-use Emeq\HubSdk\Events\DocumentBooked;
-use Emeq\HubSdk\Events\DocumentBookingFailed;
-use Emeq\HubSdk\Exceptions\BookingAlreadyInProgress;
-use Emeq\HubSdk\Exceptions\BookingTemporarilyUnavailable;
-use Emeq\HubSdk\Exceptions\DocumentNotAuthorized;
-use Emeq\HubSdk\Exceptions\DocumentNotBookable;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\RateLimitException;
-use Emeq\HubSdk\Exceptions\ServerException;
-use Emeq\HubSdk\Hub;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Config;
+use Qopli\SdkLaravel\Booking\Contracts\ResolvesBookableDocument;
+use Qopli\SdkLaravel\Events\DocumentBooked;
+use Qopli\SdkLaravel\Events\DocumentBookingFailed;
+use Qopli\SdkLaravel\Exceptions\BookingAlreadyInProgress;
+use Qopli\SdkLaravel\Exceptions\BookingTemporarilyUnavailable;
+use Qopli\SdkLaravel\Exceptions\DocumentNotAuthorized;
+use Qopli\SdkLaravel\Exceptions\DocumentNotBookable;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\RateLimitException;
+use Qopli\SdkLaravel\Exceptions\ServerException;
+use Qopli\SdkLaravel\Qopli;
 use Throwable;
 
 class BookingRunner
@@ -25,7 +25,7 @@ class BookingRunner
     public function __construct(
         protected readonly ResolvesBookableDocument $documents,
         protected readonly DocumentBooker $booker,
-        protected readonly Hub $hub,
+        protected readonly Qopli $hub,
     ) {}
 
     /**
@@ -167,7 +167,7 @@ class BookingRunner
 
     protected function timeBudget(): float
     {
-        $seconds = Config::get('hub.booking.batch_seconds');
+        $seconds = Config::get('qopli.booking.batch_seconds');
 
         return is_numeric($seconds) ? (float) $seconds : 60.0;
     }

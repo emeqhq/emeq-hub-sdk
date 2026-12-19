@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Support;
+namespace Qopli\SdkLaravel\Support;
 
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
 
 final class HubLocks
 {
-    public const BOOKING_STORE = 'hub.booking.lock_store';
+    public const BOOKING_STORE = 'qopli.booking.lock_store';
 
-    public const WEBHOOK_STORE = 'hub.webhook.lock_store';
+    public const WEBHOOK_STORE = 'qopli.webhook.lock_store';
 
     /** @throws MissingConfigurationException */
     public static function bookingStore(): LockProvider
@@ -25,8 +25,8 @@ final class HubLocks
     /** @throws MissingConfigurationException */
     public static function bookingSeconds(): int
     {
-        $seconds = self::integer('hub.booking.lock_seconds', 40);
-        $timeout = self::integer('hub.timeout', 30);
+        $seconds = self::integer('qopli.booking.lock_seconds', 40);
+        $timeout = self::integer('qopli.timeout', 30);
 
         if ($seconds <= $timeout) {
             throw MissingConfigurationException::bookingLockShorterThanTimeout($seconds, $timeout);
@@ -44,7 +44,7 @@ final class HubLocks
 
     public static function webhookSeconds(): int
     {
-        return max(1, self::integer('hub.webhook.lock_seconds', 30));
+        return max(1, self::integer('qopli.webhook.lock_seconds', 30));
     }
 
     public static function storeName(string $configKey): string

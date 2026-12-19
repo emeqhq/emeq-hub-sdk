@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http;
+namespace Qopli\SdkLaravel\Http;
 
-use Emeq\HubSdk\Exceptions\HubException;
 use Illuminate\Support\Carbon;
+use Qopli\SdkLaravel\Exceptions\HubException;
 use Saloon\Http\Response;
 use Throwable;
 

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Support;
+namespace Qopli\SdkLaravel\Support;
 
-use Emeq\HubSdk\Exceptions\MissingConfigurationException;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
 
 trait ResolvesAccountContext
 {

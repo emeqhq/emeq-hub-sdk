@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\Itheorie\CreatePurchaseRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetCourseRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetPurchaseRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetStudentDetailedRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\GetStudentRequest;
-use Emeq\HubSdk\Http\Request\Itheorie\ListCoursesRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\CreatePurchaseRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetCourseRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetPurchaseRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetStudentDetailedRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\GetStudentRequest;
+use Qopli\SdkLaravel\Http\Request\Itheorie\ListCoursesRequest;
 
 class Itheorie extends Resource
 {

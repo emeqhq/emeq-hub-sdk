@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Backlog\Contracts;
+namespace Qopli\SdkLaravel\Backlog\Contracts;
 
 use Illuminate\Database\Query\Builder;
 

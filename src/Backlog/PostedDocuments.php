@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Backlog;
+namespace Qopli\SdkLaravel\Backlog;
 
 use Closure;
-use Emeq\HubSdk\Booking\AccountingChangeRecorder;
-use Emeq\HubSdk\Booking\HubDocument;
-use Emeq\HubSdk\Contracts\ResolvesAccountId;
-use Emeq\HubSdk\Webhooks\HubWebhookAction;
 use Illuminate\Database\Query\Builder;
+use Qopli\SdkLaravel\Booking\AccountingChangeRecorder;
+use Qopli\SdkLaravel\Booking\HubDocument;
+use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
+use Qopli\SdkLaravel\Webhooks\HubWebhookAction;
 
 final class PostedDocuments
 {

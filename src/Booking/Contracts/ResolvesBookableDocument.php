@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Booking\Contracts;
+namespace Qopli\SdkLaravel\Booking\Contracts;
 
-use Emeq\HubSdk\Backlog\Contracts\ProvidesBacklogSources;
-use Emeq\HubSdk\Booking\BookableDocument;
-use Emeq\HubSdk\Exceptions\DocumentNotAuthorized;
-use Emeq\HubSdk\Exceptions\DocumentNotBookable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Qopli\SdkLaravel\Backlog\Contracts\ProvidesBacklogSources;
+use Qopli\SdkLaravel\Booking\BookableDocument;
+use Qopli\SdkLaravel\Exceptions\DocumentNotAuthorized;
+use Qopli\SdkLaravel\Exceptions\DocumentNotBookable;
 
 interface ResolvesBookableDocument
 {

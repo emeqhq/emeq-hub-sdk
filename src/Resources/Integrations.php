@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Resources;
+namespace Qopli\SdkLaravel\Resources;
 
-use Emeq\HubSdk\Http\Request\Integrations\ListIntegrationsRequest;
+use Qopli\SdkLaravel\Http\Request\Integrations\ListIntegrationsRequest;
 
 class Integrations extends Resource
 {

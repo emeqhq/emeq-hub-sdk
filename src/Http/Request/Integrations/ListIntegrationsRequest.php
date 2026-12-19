@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Request\Integrations;
+namespace Qopli\SdkLaravel\Http\Request\Integrations;
 
 use Saloon\Enums\Method;
 use Saloon\Http\Request;

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use Emeq\HubSdk\Exceptions\AuthenticationException;
-use Emeq\HubSdk\Exceptions\HubException;
-use Emeq\HubSdk\Exceptions\NotFoundException;
-use Emeq\HubSdk\Exceptions\PurchaseInFlight;
-use Emeq\HubSdk\Exceptions\ValidationException;
-use Emeq\HubSdk\Hub;
-use Emeq\HubSdk\Resources\Finding;
-use Emeq\HubSdk\Testing\HubMock;
+use Qopli\SdkLaravel\Exceptions\AuthenticationException;
+use Qopli\SdkLaravel\Exceptions\HubException;
+use Qopli\SdkLaravel\Exceptions\NotFoundException;
+use Qopli\SdkLaravel\Exceptions\PurchaseInFlight;
+use Qopli\SdkLaravel\Exceptions\ValidationException;
+use Qopli\SdkLaravel\Qopli;
+use Qopli\SdkLaravel\Resources\Finding;
+use Qopli\SdkLaravel\Testing\HubMock;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 
@@ -31,7 +31,7 @@ function mockedBody(MockResponse $response): array
 it('answers every accounting read from the captured fixtures', function (): void {
     MockClient::global(HubMock::accounting());
 
-    $accounting = app(Hub::class)->accounting();
+    $accounting = app(Qopli::class)->accounting();
 
     expect($accounting->capabilities(ACCOUNT))->toBe(HubMock::fixture('capabilities'))
         ->and($accounting->referenceData(ACCOUNT))->toBe(HubMock::fixture('reference-data'))
@@ -44,7 +44,7 @@ it('answers every accounting read from the captured fixtures', function (): void
 it('serves collection reads as pages that keep their cursor', function (): void {
     MockClient::global(HubMock::accounting());
 
-    $accounting = app(Hub::class)->accounting();
+    $accounting = app(Qopli::class)->accounting();
 
     $ledger = $accounting->ledgerAccounts([], ACCOUNT);
     expect($ledger->hasMore())->toBeTrue()
@@ -58,7 +58,7 @@ it('serves collection reads as pages that keep their cursor', function (): void 
 it('distinguishes a clean validation from one with findings', function (): void {
     MockClient::global(HubMock::accounting());
 
-    $clean = app(Hub::class)->accounting()->validateDocument(['type' => 'sales_invoice'], ACCOUNT);
+    $clean = app(Qopli::class)->accounting()->validateDocument(['type' => 'sales_invoice'], ACCOUNT);
 
     expect($clean['valid'])->toBeTrue()
         ->and($clean['findings'])->not->toBe([])
@@ -90,13 +90,13 @@ it('books a document and replays the same key onto the same booking', function (
 
     $document = ['type' => 'sales_invoice', 'external_id' => 'invoice-1'];
 
-    $booked = app(Hub::class)->accounting()->createDocument(
+    $booked = app(Qopli::class)->accounting()->createDocument(
         $document,
         idempotencyKey: $document['external_id'],
         accountId: ACCOUNT,
     );
 
-    $replayed = app(Hub::class)->accounting()->createDocument(
+    $replayed = app(Qopli::class)->accounting()->createDocument(
         $document,
         idempotencyKey: $document['external_id'],
         accountId: ACCOUNT,
@@ -110,7 +110,7 @@ it('books a document and replays the same key onto the same booking', function (
 it('answers a booking with the list read when the map has no room for both', function (): void {
     MockClient::global(HubMock::accounting());
 
-    $booked = app(Hub::class)->accounting()->createDocument(
+    $booked = app(Qopli::class)->accounting()->createDocument(
         ['type' => 'sales_invoice', 'external_id' => 'invoice-1'],
         idempotencyKey: 'invoice-1',
         accountId: ACCOUNT,
@@ -123,7 +123,7 @@ it('answers a booking with the list read when the map has no room for both', fun
 it('reports what a re-sync pulled', function (): void {
     MockClient::global(HubMock::accounting());
 
-    expect(app(Hub::class)->accounting()->sync([], ACCOUNT))
+    expect(app(Qopli::class)->accounting()->sync([], ACCOUNT))
         ->toBe(HubMock::fixture('sync'));
 });
 
@@ -138,7 +138,7 @@ it('maps the captured error envelopes to the documented exceptions', function ()
         MockClient::destroyGlobal();
         MockClient::global(['*/v1/accounting/capabilities' => $response]);
 
-        expect(fn () => app(Hub::class)->accounting()->capabilities(ACCOUNT))->toThrow($expected);
+        expect(fn () => app(Qopli::class)->accounting()->capabilities(ACCOUNT))->toThrow($expected);
     }
 });
 
@@ -202,7 +202,7 @@ it('refuses a fixture name it does not ship', function (): void {
 it('answers every itheorie read from the captured fixtures', function (): void {
     MockClient::global(HubMock::itheorie());
 
-    $itheorie = app(Hub::class)->itheorie();
+    $itheorie = app(Qopli::class)->itheorie();
 
     expect($itheorie->courses())->toBe(HubMock::fixture('itheorie-courses'))
         ->and($itheorie->course('01GC7ABB22TT7Y6883YPVHFCG5'))->toBe(HubMock::fixture('itheorie-course'))
@@ -214,16 +214,16 @@ it('answers every itheorie read from the captured fixtures', function (): void {
 it('serves a conflicted purchase as the exception a consumer has to handle', function (): void {
     MockClient::global(['*/v1/itheorie/purchases*' => HubMock::itheoriePurchaseInFlight()]);
 
-    expect(fn () => app(Hub::class)->itheorie()->createPurchase(['course' => 'c-1'], 'order-4711'))
+    expect(fn () => app(Qopli::class)->itheorie()->createPurchase(['course' => 'c-1'], 'order-4711'))
         ->toThrow(PurchaseInFlight::class);
 });
 
 it('answers every extraction call from the captured fixtures', function (): void {
     MockClient::global(HubMock::extraction());
 
-    $extraction = app(Hub::class)->extraction();
+    $extraction = app(Qopli::class)->extraction();
 
-    expect(app(Hub::class)->connections()->create(42, 'extraction'))->toBe(HubMock::fixture('connection'))
+    expect(app(Qopli::class)->connections()->create(42, 'extraction'))->toBe(HubMock::fixture('connection'))
         ->and($extraction->putProfileVersion('timesheet', 1, ['type' => 'object']))->toBe(HubMock::fixture('extraction-profile-version'))
         ->and($extraction->runText('timesheet', 1, 'Fatima ma 8', 'run-1', ACCOUNT))->toBe(HubMock::fixture('extraction-run'))
         ->and($extraction->runFile('timesheet', 1, '%PDF-1.7', 'weekstaat.pdf', 'run-2', ACCOUNT))->toBe(HubMock::fixture('extraction-run'))
@@ -235,7 +235,7 @@ it('answers a mail send from the captured fixture', function (): void {
 
     $message = ['to' => ['ouder@example.com'], 'subject' => 'Rooster', 'body' => ['content_type' => 'text', 'content' => 'Hoi']];
 
-    expect(app(Hub::class)->mail()->send($message, 'message-42', ACCOUNT))
+    expect(app(Qopli::class)->mail()->send($message, 'message-42', ACCOUNT))
         ->toBe(HubMock::fixture('mail-sent'));
 });
 
@@ -244,6 +244,6 @@ it('serves a mailbox without exchange as a validation error with its own code', 
 
     $message = ['to' => ['ouder@example.com'], 'subject' => 'Rooster', 'body' => ['content_type' => 'text', 'content' => 'Hoi']];
 
-    expect(fn () => app(Hub::class)->mail()->send($message, 'message-42', ACCOUNT))
+    expect(fn () => app(Qopli::class)->mail()->send($message, 'message-42', ACCOUNT))
         ->toThrow(fn (ValidationException $e) => expect($e->error)->toBe('mailbox_not_enabled'));
 });

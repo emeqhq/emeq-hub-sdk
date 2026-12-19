@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Support;
+namespace Qopli\SdkLaravel\Support;
 
 final class DutchVatNumber
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Emeq\HubSdk\Http\Request\Extraction;
+namespace Qopli\SdkLaravel\Http\Request\Extraction;
 
 use Saloon\Contracts\Body\HasBody;
 use Saloon\Enums\Method;
