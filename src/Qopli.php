@@ -11,6 +11,7 @@ use Qopli\SdkLaravel\Resources\Accounts;
 use Qopli\SdkLaravel\Resources\Connections;
 use Qopli\SdkLaravel\Resources\ConnectSessions;
 use Qopli\SdkLaravel\Resources\Extraction;
+use Qopli\SdkLaravel\Resources\Identity;
 use Qopli\SdkLaravel\Resources\Integrations;
 use Qopli\SdkLaravel\Resources\Itheorie;
 use Qopli\SdkLaravel\Resources\Mail;
@@ -71,5 +72,10 @@ class Qopli
     public function mail(): Mail
     {
         return new Mail($this->connector, $this->accountIdResolver);
+    }
+
+    public function identity(): Identity
+    {
+        return new Identity($this->connector);
     }
 }

@@ -1,0 +1,4 @@
+{
+    "authorize_url": "https://hub.example.test/identity/sessions/8xQ2mN4vR7tY1pL6wK3sD9fH5jB0cZ2aE4gU7iO1?expires=1797682200&signature=3f1c9a7e5b2d4c6f8a0e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a",
+    "expires_at": "2026-12-19T12:10:00+00:00"
+}

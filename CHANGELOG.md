@@ -1,6 +1,17 @@
 # Changelog
 
-## [0.40.0] — unreleased
+## [0.41.0] — 2026-12-19
+
+### Added
+
+- **`Qopli::identity()`** (`providers`, `startSession`, `exchange`) calls
+  `GET /v1/identity/providers`, `POST /v1/identity/{provider}/sessions` with
+  `return_url` and `state`, and `POST /v1/identity/exchange` with `code`. The
+  PAT needs `identity:read` (or `*`); no account context is sent.
+  `HubMock::identity()`, `identityProviders()`, `identitySession()`,
+  `identityExchange()` and `invalidIdentityCode()` fake it.
+
+## [0.40.0] — 2026-12-19
 
 ### Changed (breaking)
 

@@ -13,6 +13,7 @@ uses(TestCase::class)->in('Feature/ItheorieTest.php');
 uses(TestCase::class)->in('Feature/ExtractionTest.php');
 uses(TestCase::class)->in('Feature/ConnectionsTest.php');
 uses(TestCase::class)->in('Feature/MailTest.php');
+uses(TestCase::class)->in('Feature/IdentityTest.php');
 uses(TestCase::class)->in('Feature/QopliDoctorTest.php');
 uses(TestCase::class)->in('Feature/WebhookProcessingTest.php');
 uses(TestCase::class)->in('Feature/PublishAssetsTest.php');

@@ -172,6 +172,10 @@ it('serves each factory from its own fixture, with the captured status', functio
         'connection' => [HubMock::connection(), 201],
         'mail-sent' => [HubMock::mailSent(), 202],
         'mailbox-not-enabled' => [HubMock::mailboxNotEnabled(), 422],
+        'identity-providers' => [HubMock::identityProviders(), 200],
+        'identity-session' => [HubMock::identitySession(), 200],
+        'identity-exchange' => [HubMock::identityExchange(), 200],
+        'identity-invalid-code' => [HubMock::invalidIdentityCode(), 400],
     ];
 
     $served = [];
@@ -246,4 +250,21 @@ it('serves a mailbox without exchange as a validation error with its own code', 
 
     expect(fn () => app(Qopli::class)->mail()->send($message, 'message-42', ACCOUNT))
         ->toThrow(fn (ValidationException $e) => expect($e->error)->toBe('mailbox_not_enabled'));
+});
+
+it('answers every identity call from the fixtures', function (): void {
+    MockClient::global(HubMock::identity());
+
+    $identity = app(Qopli::class)->identity();
+
+    expect($identity->providers())->toBe(HubMock::fixture('identity-providers'))
+        ->and($identity->startSession('microsoft', 'https://school-a.planny.nl/sso/return', 'state-123'))->toBe(HubMock::fixture('identity-session'))
+        ->and($identity->exchange('code-1'))->toBe(HubMock::fixture('identity-exchange'));
+});
+
+it('serves a spent identity code with its own error code', function (): void {
+    MockClient::global(['*/v1/identity/exchange' => HubMock::invalidIdentityCode()]);
+
+    expect(fn () => app(Qopli::class)->identity()->exchange('code-1'))
+        ->toThrow(fn (HubException $e) => expect($e->error)->toBe('invalid_identity_code')->and($e->status)->toBe(400));
 });

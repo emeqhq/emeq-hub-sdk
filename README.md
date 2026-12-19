@@ -508,7 +508,7 @@ while ($page->hasMore()) {
 
 ## API surface
 
-Prefer these from app code: `Facades\Hub`, `Contracts\*`, `Resources\*`,
+Prefer these from app code: `Facades\Qopli`, `Contracts\*`, `Resources\*`,
 `Booking\*`, `Backlog\*`, `Webhooks\*`, `Events\*`, and `Testing\*` in your test
 suite. `Http\*` is package-internal (BFF / Saloon).
 
@@ -546,6 +546,9 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 | `Qopli::extraction()->runFile($profile, $version, $contents, $filename, $idempotencyKey)` | `POST /v1/extraction/runs` (multipart) |
 | `Qopli::extraction()->getRun($runId)` | `GET /v1/extraction/runs/{run}` |
 | `Qopli::mail()->send($message, $idempotencyKey)` | `POST /v1/mail/send` (`mail:write`; returns Hub's `202` body) |
+| `Qopli::identity()->providers()` | `GET /v1/identity/providers` (`identity:read`) |
+| `Qopli::identity()->startSession($provider, $returnUrl, $state)` | `POST /v1/identity/{provider}/sessions` |
+| `Qopli::identity()->exchange($code)` | `POST /v1/identity/exchange` |
 
 `$provider` is a free string (Hub discovery `key`) — no SDK allowlist.
 Account context uses `X-Account-Id` / `account_external_id` from
@@ -768,6 +771,47 @@ again; re-sending does not help. On `upstream_rate_limited`, wait out
 itself. After `upstream_error` or `upstream_timeout` the mail may already be out;
 only re-send with the same key.
 
+### Logging in through Hub
+
+`Qopli::identity()` lets a user log in with a provider account. Hub proves who
+the person is; your app decides whether they log in, register or are refused.
+Hub creates no account, connection or user. The PAT needs `identity:read` (or
+`*`). The calls send no account context, so binding `ResolvesAccountId` changes
+nothing here. Make them from your backend only.
+
+```php
+use Illuminate\Support\Str;
+use Qopli\SdkLaravel\Facades\Qopli;
+
+// One login button per item: `name` is the label, `provider` the key.
+$providers = Qopli::identity()->providers(); // [['provider' => 'microsoft', 'name' => 'Microsoft']]
+
+// Start: redirect (302) the browser to authorize_url, never show it as a link.
+$state = Str::random(64);
+session(['identity_state' => $state]);
+$session = Qopli::identity()->startSession('microsoft', 'https://app.example.nl/sso/return', $state);
+
+return redirect()->away($session['authorize_url']);
+
+// Return: compare state in constant time, pull it, then exchange the code once.
+abort_unless(hash_equals((string) session()->pull('identity_state'), (string) $request->query('state')), 403);
+$identity = Qopli::identity()->exchange($request->query('code'));
+// provider, subject, tenant_id, email, email_verified, name, given_name, family_name
+```
+
+`return_url` must use https and `state` is at most 512 characters. The code
+works once, for about 60 seconds, and only for the consumer that started the login.
+The full flow and the login-CSRF rules are in Hub's integration guide, section
+"Inloggen via de Hub".
+
+| HTTP | `error` | Exception |
+|---|---|---|
+| 403 | `authorization_error` | `AuthorizationException` |
+| 404 | `unknown_provider` | `NotFoundException` |
+| 422 | `validation_error` | `ValidationException` |
+| 400 | `invalid_identity_code` | `HubException` |
+| 503 | `provider_disabled` | `ServerException` |
+
 ### What the BFF routes answer
 
 The opt-in routes never pass a Hub status code through to the browser. A Hub 401
@@ -922,6 +966,15 @@ error mapper, not captured from a live send:
 MockClient::global(HubMock::mail()); // send() answers 202
 
 MockClient::global(['*/v1/mail/send' => HubMock::mailboxNotEnabled()]);
+```
+
+Identity has its own map. The bodies follow Hub's controller and integration
+guide; they are not captured from a live login:
+
+```php
+MockClient::global(HubMock::identity()); // providers, startSession and exchange
+
+MockClient::global(['*/v1/identity/exchange' => HubMock::invalidIdentityCode()]);
 ```
 
 ### Testing inbound webhooks

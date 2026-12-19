@@ -57,11 +57,14 @@ test('publishes the outcome copy so consumers can reword it', function () {
     expect(trans('qopli::booking.temporarily_unavailable'))
         ->toBe('The bookkeeping is briefly unreachable. Nothing was booked; try again shortly.');
 
+    File::deleteDirectory(lang_path('vendor/qopli'));
+    File::deleteDirectory(lang_path('vendor/hub'));
+
     $this->artisan('vendor:publish', ['--tag' => 'qopli-translations', '--force' => true])
         ->assertSuccessful();
 
-    expect(File::exists(lang_path('vendor/hub/nl/booking.php')))->toBeTrue()
-        ->and(File::get(lang_path('vendor/hub/nl/booking.php')))->toContain('De boekhouding');
+    expect(File::exists(lang_path('vendor/qopli/nl/booking.php')))->toBeTrue()
+        ->and(File::get(lang_path('vendor/qopli/nl/booking.php')))->toContain('De boekhouding');
 });
 
 test('hub install command is registered', function () {

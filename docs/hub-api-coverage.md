@@ -39,6 +39,7 @@ server side and says nothing about what this SDK supports — hence this documen
 - [Exact pass-through](#exact-pass-through)
 - [iTheorie](#itheorie)
 - [Document extraction](#document-extraction)
+- [Identity](#identity)
 - [Billing](#billing)
 - [Reaching what is not wrapped](#reaching-what-is-not-wrapped)
 - [Suggested order](#suggested-order)
@@ -78,7 +79,8 @@ they are actually in use.
 | Billing | 1 | 0 |
 | iTheorie | 6 | 6 |
 | Document extraction | 4 | 4 |
-| **Total (in scope)** | **38** | **31** |
+| Identity | 3 | 3 |
+| **Total (in scope)** | **41** | **34** |
 
 Counts exclude the OAuth callbacks (browser redirects, listed below for
 completeness) and `/v1/admin/billing/*` (Emeq-internal, behind `emeq.admin`).
@@ -178,6 +180,18 @@ it ends, and `GET` on the run returns its status and, for 24 hours, the result.
 | PUT | `/v1/extraction/profiles/{key}/versions/{version}` | `extraction:write` | `extraction()->putProfileVersion()` | ✅ |
 | POST | `/v1/extraction/runs` | `extraction:write` | `extraction()->runText()` / `runFile()` | ✅ |
 | GET | `/v1/extraction/runs/{run}` | `extraction:write` | `extraction()->getRun()` | ✅ |
+
+## Identity
+
+Login through Hub, wrapped in 0.41.0. No `X-Account-Id`: Hub proves who the
+person is and the app decides about its own accounts. A disabled provider is
+missing from `providers` and answers `503 provider_disabled` on a session.
+
+| | Endpoint | Ability | SDK | |
+|---|---|---|---|---|
+| GET | `/v1/identity/providers` | `identity:read` | `identity()->providers()` | ✅ |
+| POST | `/v1/identity/{provider}/sessions` | `identity:read` | `identity()->startSession()` | ✅ |
+| POST | `/v1/identity/exchange` | `identity:read` | `identity()->exchange()` | ✅ |
 
 ## Billing
 

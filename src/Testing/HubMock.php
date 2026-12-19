@@ -144,6 +144,26 @@ final class HubMock
         return MockResponse::make(self::fixture('mailbox-not-enabled'), 422);
     }
 
+    public static function identityProviders(): MockResponse
+    {
+        return MockResponse::make(self::fixture('identity-providers'), 200);
+    }
+
+    public static function identitySession(): MockResponse
+    {
+        return MockResponse::make(self::fixture('identity-session'), 200);
+    }
+
+    public static function identityExchange(): MockResponse
+    {
+        return MockResponse::make(self::fixture('identity-exchange'), 200);
+    }
+
+    public static function invalidIdentityCode(): MockResponse
+    {
+        return MockResponse::make(self::fixture('identity-invalid-code'), 400);
+    }
+
     /** @return array<string, MockResponse> */
     public static function itheorie(): array
     {
@@ -172,6 +192,16 @@ final class HubMock
     {
         return [
             '*/v1/mail/send' => self::mailSent(),
+        ];
+    }
+
+    /** @return array<string, MockResponse> */
+    public static function identity(): array
+    {
+        return [
+            '*/v1/identity/providers' => self::identityProviders(),
+            '*/v1/identity/exchange' => self::identityExchange(),
+            '*/v1/identity/*/sessions' => self::identitySession(),
         ];
     }
 
