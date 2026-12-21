@@ -835,6 +835,7 @@ credential problem.
 |---|---|
 | 429 | `503` + `Retry-After` |
 | 422 `unsupported_capability` | `422` |
+| could not be reached (timeout, DNS, connection refused) | `502` |
 | anything else that failed | `502` |
 | local configuration error | `503` |
 

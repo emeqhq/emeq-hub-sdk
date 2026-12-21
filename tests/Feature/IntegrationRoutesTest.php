@@ -5,13 +5,16 @@ declare(strict_types=1);
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Log;
 use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
 use Qopli\SdkLaravel\Contracts\ResolvesConnectSessionContext;
 use Qopli\SdkLaravel\Http\HubConnector;
 use Qopli\SdkLaravel\Http\Request\ConnectSessions\CreateConnectSessionRequest;
 use Qopli\SdkLaravel\Http\Request\Integrations\ListIntegrationsRequest;
+use Saloon\Exceptions\Request\FatalRequestException;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
+use Saloon\Http\PendingRequest;
 use Saloon\Http\Request;
 
 describe('with account resolver', function (): void {
@@ -239,6 +242,48 @@ describe('with account resolver', function (): void {
         'not a string' => [['microsoft']],
     ]);
 
+    it('answers 502 without the transport error when Hub cannot be reached', function (string $method, string $uri, string $request): void {
+        Log::spy();
+        $mock = new MockClient([
+            $request => MockResponse::make()->throw(fn (PendingRequest $pending): FatalRequestException => new FatalRequestException(
+                new RuntimeException('cURL error 6: Could not resolve host: hub.internal.test'),
+                $pending,
+            )),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $response = $this->json($method, $uri);
+
+        $response->assertStatus(502)
+            ->assertJsonPath('error', 'hub_unreachable')
+            ->assertJsonPath('hub_status', null);
+        expect($response->getContent())->not->toContain('cURL')->not->toContain('hub.internal.test');
+        Log::shouldHaveReceived('warning')->once()->with('Hub unreachable', ['exception' => FatalRequestException::class]);
+    })->with([
+        'index' => ['GET', '/api/integrations', ListIntegrationsRequest::class],
+        'connect-session' => ['POST', '/api/integrations/connect-session', CreateConnectSessionRequest::class],
+    ]);
+
+    it('connect-session answers 502 when Hub returns no url', function (array $body): void {
+        Log::spy();
+        $mock = new MockClient([
+            CreateConnectSessionRequest::class => MockResponse::make($body, 200),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $response = $this->postJson('/api/integrations/connect-session');
+
+        $response->assertStatus(502)
+            ->assertJsonPath('error', 'invalid_response')
+            ->assertJsonPath('hub_status', null);
+        expect($response->json())->not->toHaveKey('url');
+        Log::shouldHaveReceived('warning')->once();
+    })->with([
+        'missing' => [['expires_at' => '2026-08-11T22:00:00+00:00']],
+        'not a string' => [['url' => ['x']]],
+        'empty' => [['url' => '']],
+    ]);
+
     it('connect-session answers 403 when the context resolver denies the user', function (): void {
         $this->app->bind(ResolvesConnectSessionContext::class, fn (): ResolvesConnectSessionContext => new class implements ResolvesConnectSessionContext
         {
@@ -256,10 +301,10 @@ describe('with account resolver', function (): void {
         $mock->assertNothingSent();
     });
 
-    it('connect-session narrows non-string Hub fields to null instead of leaking them', function (): void {
+    it('connect-session narrows a non-string Hub expires_at to null instead of leaking it', function (): void {
         $mock = new MockClient([
             CreateConnectSessionRequest::class => MockResponse::make([
-                'url' => ['not', 'a', 'string'],
+                'url' => 'https://hub.example.test/connect',
                 'expires_at' => 1234567890,
             ], 200),
         ]);
@@ -267,7 +312,7 @@ describe('with account resolver', function (): void {
 
         $this->postJson('/api/integrations/connect-session')
             ->assertOk()
-            ->assertExactJson(['url' => null, 'expires_at' => null]);
+            ->assertExactJson(['url' => 'https://hub.example.test/connect', 'expires_at' => null]);
     });
 
     it('connect-session omits return_url when return_path is empty', function (): void {

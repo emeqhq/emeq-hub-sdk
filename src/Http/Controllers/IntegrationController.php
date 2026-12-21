@@ -17,6 +17,7 @@ use Qopli\SdkLaravel\Exceptions\RateLimitException;
 use Qopli\SdkLaravel\Exceptions\UnsupportedCapability;
 use Qopli\SdkLaravel\Qopli;
 use Qopli\SdkLaravel\Support\OAuthReturnUrl;
+use Saloon\Exceptions\Request\FatalRequestException;
 
 class IntegrationController extends Controller
 {
@@ -42,6 +43,8 @@ class IntegrationController extends Controller
             return response()->json($this->hub->integrations()->list());
         } catch (HubException $e) {
             return $this->hubError($e);
+        } catch (FatalRequestException $e) {
+            return $this->hubUnreachable($e);
         }
     }
 
@@ -79,6 +82,8 @@ class IntegrationController extends Controller
             return response()->json($this->connectSessionResponse($session));
         } catch (HubException $e) {
             return $this->hubError($e);
+        } catch (FatalRequestException $e) {
+            return $this->hubUnreachable($e);
         }
     }
 
@@ -88,12 +93,22 @@ class IntegrationController extends Controller
      * widening the generated OpenAPI schema (and consumer TypeScript) to `any`.
      *
      * @param  array<string, mixed>  $session
-     * @return array{url: string|null, expires_at: string|null}
+     * @return array{url: string, expires_at: string|null}
      */
     private function connectSessionResponse(array $session): array
     {
+        $url = $session['url'] ?? null;
+
+        if (! is_string($url) || $url === '') {
+            throw new HubException(
+                'Expected a connect-session url from Hub.',
+                error: 'invalid_response',
+                category: 'PROVIDER_ERROR',
+            );
+        }
+
         return [
-            'url' => is_string($session['url'] ?? null) ? $session['url'] : null,
+            'url' => $url,
             'expires_at' => is_string($session['expires_at'] ?? null) ? $session['expires_at'] : null,
         ];
     }
@@ -119,6 +134,19 @@ class IntegrationController extends Controller
         if ($this->accountIdResolver === null) {
             throw MissingConfigurationException::missingAccountResolver();
         }
+    }
+
+    /** The transport message can name the Hub host or URL, so only the class is logged. */
+    private function hubUnreachable(FatalRequestException $e): JsonResponse
+    {
+        Log::warning('Hub unreachable', ['exception' => $e::class]);
+
+        return response()->json([
+            'message' => 'Qopli Hub could not be reached.',
+            'error' => 'hub_unreachable',
+            'request_id' => null,
+            'hub_status' => null,
+        ], 502);
     }
 
     private function hubError(HubException $e): JsonResponse

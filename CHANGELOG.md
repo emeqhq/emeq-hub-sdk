@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.43.1] — 2026-12-21
+
+### Fixed
+
+- The BFF routes `GET /integrations` and `POST /integrations/connect-session`
+  answer 502 with `error: "hub_unreachable"` when Hub cannot be reached
+  (timeout, DNS, connection refused), instead of a 500. The body and the log
+  line never carry the transport message, which can name the Hub host.
+- The connect-session BFF route answers 502 with `error: "invalid_response"`
+  when Hub returns no url, instead of 200 with `url: null`.
+
 ## [0.43.0] — 2026-12-21
 
 ### Added
