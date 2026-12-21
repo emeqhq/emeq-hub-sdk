@@ -264,6 +264,28 @@ describe('with account resolver', function (): void {
         'connect-session' => ['POST', '/api/integrations/connect-session', CreateConnectSessionRequest::class],
     ]);
 
+    it('answers 502 invalid_response without the body when Hub answers 2xx with non-JSON', function (string $method, string $uri, string $request): void {
+        Log::spy();
+        $mock = new MockClient([
+            $request => MockResponse::make('<html><body>Proxy login page</body></html>', 200, ['Content-Type' => 'text/html']),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $response = $this->json($method, $uri);
+
+        $response->assertStatus(502)
+            ->assertJsonPath('error', 'invalid_response')
+            ->assertJsonPath('request_id', null)
+            ->assertJsonPath('hub_status', null);
+        expect($response->getContent())->not->toContain('html')->not->toContain('Proxy login page');
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context): bool => ! str_contains((string) json_encode($context), 'Proxy login page'),
+        );
+    })->with([
+        'index' => ['GET', '/api/integrations', ListIntegrationsRequest::class],
+        'connect-session' => ['POST', '/api/integrations/connect-session', CreateConnectSessionRequest::class],
+    ]);
+
     it('connect-session answers 502 when Hub returns no url', function (array $body): void {
         Log::spy();
         $mock = new MockClient([
@@ -412,6 +434,23 @@ describe('upstream failures', function (): void {
             ->assertJsonPath('hub_status', 429);
 
         expect($response->headers->get('Retry-After'))->toBe('12');
+    });
+
+    it('answers a Hub error with a non-JSON body without passing the body on', function (): void {
+        Log::spy();
+        $mock = new MockClient([
+            ListIntegrationsRequest::class => MockResponse::make('<html><body>Internal gateway trace</body></html>', 500, ['Content-Type' => 'text/html']),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $response = $this->getJson('/api/integrations');
+
+        $response->assertStatus(502)
+            ->assertJsonPath('hub_status', 500);
+        expect($response->getContent())->not->toContain('html')->not->toContain('Internal gateway trace');
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context): bool => ! str_contains((string) json_encode($context), 'Internal gateway trace'),
+        );
     });
 
     it('does not answer 404 for an account Hub does not know', function (): void {

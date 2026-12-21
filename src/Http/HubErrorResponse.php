@@ -54,7 +54,7 @@ final class HubErrorResponse
         try {
             $decoded = $response->json();
         } catch (Throwable) {
-            return ['message' => $response->body()];
+            return ['message' => 'Hub returned a non-JSON error response.'];
         }
 
         if (! is_array($decoded)) {

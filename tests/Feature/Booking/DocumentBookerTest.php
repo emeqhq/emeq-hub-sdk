@@ -1281,7 +1281,7 @@ it('returns the insert winner unchanged for an outcome that decided less', funct
     'unavailable' => [fn () => hubError('rate_limited', 429, 'RATE_LIMIT')],
 ])->with([HubDocument::STATUS_UNKNOWN, HubDocument::STATUS_UNAVAILABLE]);
 
-it('stores a safe line instead of a gateway body and still reports the raw answer', function (int $status, string $body, string $raw): void {
+it('stores a safe line instead of a gateway body and still reports the answer', function (int $status, string $body, string $raw): void {
     Exceptions::fake();
     mockHub(MockResponse::make($body, $status));
 
@@ -1295,8 +1295,8 @@ it('stores a safe line instead of a gateway body and still reports the raw answe
 
     expect(array_map(fn (Throwable $e): string => $e->getMessage(), Exceptions::reported()))->toContain($raw);
 })->with([500, 502, 408])->with([
-    'html over 64 KB' => [str_repeat('<p>Gateway</p>', 6000), str_repeat('<p>Gateway</p>', 6000)],
-    'invalid utf-8' => ["<p>\xB1\x31\xFF</p>", "<p>\xB1\x31\xFF</p>"],
+    'html over 64 KB' => [str_repeat('<p>Gateway</p>', 6000), 'Hub returned a non-JSON error response.'],
+    'invalid utf-8' => ["<p>\xB1\x31\xFF</p>", 'Hub returned a non-JSON error response.'],
     'empty' => ['', 'hub_error'],
     'json without a code' => ['{"message":"<b>nginx</b>"}', '<b>nginx</b>'],
     'json with a capitalised phrase for a code' => ['{"error":"Timeout","message":"<b>proxy</b>"}', '<b>proxy</b>'],

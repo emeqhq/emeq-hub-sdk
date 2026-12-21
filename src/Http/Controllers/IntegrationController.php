@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+use JsonException;
 use Qopli\SdkLaravel\Contracts\ResolvesAccountId;
 use Qopli\SdkLaravel\Contracts\ResolvesConnectSessionContext;
 use Qopli\SdkLaravel\Exceptions\HubException;
@@ -45,6 +46,8 @@ class IntegrationController extends Controller
             return $this->hubError($e);
         } catch (FatalRequestException $e) {
             return $this->hubUnreachable($e);
+        } catch (JsonException $e) {
+            return $this->hubError($this->nonJsonResponse($e));
         }
     }
 
@@ -84,6 +87,8 @@ class IntegrationController extends Controller
             return $this->hubError($e);
         } catch (FatalRequestException $e) {
             return $this->hubUnreachable($e);
+        } catch (JsonException $e) {
+            return $this->hubError($this->nonJsonResponse($e));
         }
     }
 
@@ -111,6 +116,16 @@ class IntegrationController extends Controller
             'url' => $url,
             'expires_at' => is_string($session['expires_at'] ?? null) ? $session['expires_at'] : null,
         ];
+    }
+
+    private function nonJsonResponse(JsonException $e): HubException
+    {
+        return new HubException(
+            'Hub returned a non-JSON response.',
+            error: 'invalid_response',
+            category: 'PROVIDER_ERROR',
+            previous: $e,
+        );
     }
 
     private function returnPath(): string

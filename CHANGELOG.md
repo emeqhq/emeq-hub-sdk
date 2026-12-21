@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.43.2] — 2026-12-22
+
+### Fixed
+
+- The BFF routes `GET /integrations` and `POST /integrations/connect-session`
+  answer 502 with `error: "invalid_response"` when Hub answers 2xx with a body
+  that is not JSON (for example an HTML page from a proxy), instead of a 500.
+  The body and the log line never carry Hub's body.
+- A Hub error response whose body is not JSON raises a `HubException` with the
+  fixed message "Hub returned a non-JSON error response.", instead of the raw
+  body. The BFF routes no longer pass that body to the browser or the log, and
+  `DocumentBooker` no longer hands it to `report()`: a lost response with a
+  non-JSON body reaches `report()` with the fixed message. This holds for every
+  `HubException` built from a non-JSON body, so the `error_message` that
+  `DocumentBooker` stores, the `BookingRunner` outcomes and the `qopli:doctor`
+  hub-ping line now show the fixed message too.
+
 ## [0.43.1] — 2026-12-21
 
 ### Fixed

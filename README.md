@@ -836,12 +836,14 @@ credential problem.
 | 429 | `503` + `Retry-After` |
 | 422 `unsupported_capability` | `422` |
 | could not be reached (timeout, DNS, connection refused) | `502` |
+| 2xx without JSON or without the expected fields | `502` `invalid_response` |
 | anything else that failed | `502` |
 | local configuration error | `503` |
 
 The body keeps `message`, `error` and `request_id`, and adds `hub_status` with
 what Hub actually said, so the original status stays available for debugging
-without steering the client's auth handling.
+without steering the client's auth handling. `hub_status` is `null` when Hub
+was not reached or sent no usable answer.
 
 ## Pitfalls
 
