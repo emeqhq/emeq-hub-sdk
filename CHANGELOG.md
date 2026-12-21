@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.41.1] — 2026-12-21
+
+### Fixed
+
+- An app that binds no `ResolvesWebhookAccount` no longer gets a 500 on its own
+  `webhook-client` routes. Spatie builds every config entry on each webhook
+  request, and `HubWebhookProfile` asked for the binding in its constructor.
+  The profile now resolves it in `shouldProcess()`. Without a binding the
+  `qopli` route throws `MissingConfigurationException`
+  (`missing_webhook_account_resolver`) and answers 5xx, so Hub keeps retrying
+  instead of the delivery being dropped.
+
 ## [0.41.0] — 2026-12-19
 
 ### Added

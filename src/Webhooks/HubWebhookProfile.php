@@ -7,12 +7,13 @@ namespace Qopli\SdkLaravel\Webhooks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Qopli\SdkLaravel\Contracts\ResolvesWebhookAccount;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
 use Spatie\WebhookClient\WebhookProfile\WebhookProfile;
 
 class HubWebhookProfile implements WebhookProfile
 {
     public function __construct(
-        private ResolvesWebhookAccount $accounts,
+        private ?ResolvesWebhookAccount $accounts = null,
     ) {}
 
     public function shouldProcess(Request $request): bool
@@ -30,6 +31,10 @@ class HubWebhookProfile implements WebhookProfile
             return false;
         }
 
-        return $this->accounts->prepare($envelope->accountId);
+        $accounts = $this->accounts ?? (app()->bound(ResolvesWebhookAccount::class)
+            ? app(ResolvesWebhookAccount::class)
+            : throw MissingConfigurationException::missingWebhookAccountResolver());
+
+        return $accounts->prepare($envelope->accountId);
     }
 }

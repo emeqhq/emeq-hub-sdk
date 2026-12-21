@@ -91,4 +91,14 @@ class MissingConfigurationException extends HubException
             status: 503,
         );
     }
+
+    public static function missingWebhookAccountResolver(): self
+    {
+        return new self(
+            'Bind Qopli\\SdkLaravel\\Contracts\\ResolvesWebhookAccount before receiving Hub webhooks.',
+            error: 'missing_webhook_account_resolver',
+            category: 'CONFIGURATION_ERROR',
+            status: 503,
+        );
+    }
 }

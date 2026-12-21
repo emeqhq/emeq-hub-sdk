@@ -3,9 +3,16 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
+use Qopli\SdkLaravel\Contracts\ResolvesWebhookAccount;
 use Qopli\SdkLaravel\QopliServiceProvider;
 use Qopli\SdkLaravel\Webhooks\HubWebhookProfile;
 use Qopli\SdkLaravel\Webhooks\ProcessHubWebhookJob;
+use Spatie\WebhookClient\Models\WebhookCall;
+use Spatie\WebhookClient\SignatureValidator\DefaultSignatureValidator;
+use Spatie\WebhookClient\WebhookClientServiceProvider;
+use Spatie\WebhookClient\WebhookProfile\ProcessEverythingWebhookProfile;
 
 test('registers hub webhook entry into webhook-client configs on boot', function () {
     $hub = collect(config('webhook-client.configs'))->firstWhere('name', 'qopli');
@@ -110,4 +117,36 @@ test('keeps every entry that already names a job', function () {
     $configs = config('webhook-client.configs');
 
     expect(collect($configs)->firstWhere('name', 'stripe'))->not->toBeNull();
+});
+
+test('an app webhook route works without a ResolvesWebhookAccount binding', function () {
+    Queue::fake();
+
+    $migration = require __DIR__.'/../../database/migrations/create_webhook_calls_table.php.stub';
+    $migration->up();
+
+    config()->set('webhook-client.configs', [[
+        'name' => 'leads',
+        'signing_secret' => 'leads-secret',
+        'signature_header_name' => 'Signature',
+        'signature_validator' => DefaultSignatureValidator::class,
+        'webhook_profile' => ProcessEverythingWebhookProfile::class,
+        'webhook_model' => WebhookCall::class,
+        'process_webhook_job' => ProcessHubWebhookJob::class,
+    ]]);
+
+    $provider = new QopliServiceProvider($this->app);
+    (new ReflectionMethod($provider, 'registerHubWebhookClientConfig'))->invoke($provider);
+
+    $this->app->register(WebhookClientServiceProvider::class);
+    Route::webhooks('webhooks/leads', 'leads');
+
+    expect($this->app->bound(ResolvesWebhookAccount::class))->toBeFalse();
+
+    $body = '{"name":"lead"}';
+
+    $this->call('POST', '/webhooks/leads', server: [
+        'HTTP_SIGNATURE' => hash_hmac('sha256', $body, 'leads-secret'),
+        'CONTENT_TYPE' => 'application/json',
+    ], content: $body)->assertOk();
 });

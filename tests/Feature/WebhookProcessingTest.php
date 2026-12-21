@@ -11,6 +11,7 @@ use Qopli\SdkLaravel\Events\HubConnectionRevoked;
 use Qopli\SdkLaravel\Events\HubWebhookHandled;
 use Qopli\SdkLaravel\Events\HubWebhookIgnored;
 use Qopli\SdkLaravel\Events\HubWebhookReceived;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
 use Qopli\SdkLaravel\Webhooks\HubWebhookDeduplicator;
 use Qopli\SdkLaravel\Webhooks\HubWebhookEnvelope;
 use Qopli\SdkLaravel\Webhooks\HubWebhookEvent;
@@ -107,6 +108,20 @@ test('profile delegates prepare to ResolvesWebhookAccount', function () {
 
     expect($profile->shouldProcess(Request::create('/', 'POST', content: $body)))->toBeTrue()
         ->and($resolver->seen)->toBe('42');
+});
+
+test('profile throws when ResolvesWebhookAccount is not bound, so Hub retries', function () {
+    /** @var HubWebhookProfile $profile */
+    $profile = $this->app->make(HubWebhookProfile::class);
+    $body = json_encode([
+        'event' => HubWebhookEvent::CONNECTION_REVOKED->value,
+        'provider' => 'exact',
+        'account_id' => '42',
+        'data' => [],
+    ], JSON_THROW_ON_ERROR);
+
+    expect(fn () => $profile->shouldProcess(Request::create('/', 'POST', content: $body)))
+        ->toThrow(MissingConfigurationException::class, 'ResolvesWebhookAccount');
 });
 
 test('job dispatches connection revoked events', function () {

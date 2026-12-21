@@ -54,7 +54,10 @@ QOPLI_BOOKING_LOCK_STORE=redis
 3. Bind `ResolvesAccountId` (`accountId()` + `displayName()`).
 4. Receiving Hub webhooks? Bind `ResolvesWebhookAccount`, register the route and
    migrate `webhook_calls` — [`docs/webhooks.md`](docs/webhooks.md). The package
-   does **not** auto-run migrations.
+   does **not** auto-run migrations. Hub webhooks need that binding: without
+   it the `qopli` route throws `MissingConfigurationException` and answers 5xx,
+   so Hub retries the delivery. An app that receives no Hub webhooks needs no
+   binding; its own `webhook-client` routes keep working.
 5. Booking documents? Migrate `hub_documents` onto the database that holds them
    and set `qopli.booking.connection` when that is not your default —
    [Booking documents](#booking-documents).
