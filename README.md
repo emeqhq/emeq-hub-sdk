@@ -140,6 +140,13 @@ Optionally bind `ResolvesConnectSessionContext` to send the connect page your
 user. Throw from it (e.g. `abort(403)`) to deny the session. Unbound, the
 connect-session route sends none of them.
 
+Return `capabilities` (such as `['mail.send']`) to choose which rights the
+connection asks for. Left out, Hub asks for every connectable capability. Only
+this hook sets them: a `capabilities` field in the browser request is ignored.
+Hub checks them against the chosen provider, or against every connectable
+provider when none is chosen, and an unknown one reaches the browser as 422
+with `error: "unsupported_capability"`.
+
 ```php
 use Qopli\SdkLaravel\Contracts\ResolvesConnectSessionContext;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -152,6 +159,7 @@ class HubConnectSessionContext implements ResolvesConnectSessionContext
             'categories' => [['key' => 'fuel', 'label' => 'Brandstof', 'type' => 'expense']],
             'mode' => $user?->can('manage-integrations') ? 'manage' : 'view',
             'actor' => ['name' => $user->name, 'email' => $user->email],
+            'capabilities' => ['mail.send'],
         ];
     }
 }
@@ -818,7 +826,7 @@ The full flow and the login-CSRF rules are in Hub's integration guide, section
 
 ### What the BFF routes answer
 
-The opt-in routes never pass a Hub status code through to the browser. A Hub 401
+The opt-in routes never pass a Hub auth status through to the browser. A Hub 401
 means *your PAT* was rejected, not that the signed-in user lost their session —
 answering 401 there would make a client log its user out over a server-side
 credential problem.
@@ -826,6 +834,7 @@ credential problem.
 | Hub answered | Route answers |
 |---|---|
 | 429 | `503` + `Retry-After` |
+| 422 `unsupported_capability` | `422` |
 | anything else that failed | `502` |
 | local configuration error | `503` |
 

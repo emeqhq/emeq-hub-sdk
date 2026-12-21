@@ -14,6 +14,7 @@ use Qopli\SdkLaravel\Contracts\ResolvesConnectSessionContext;
 use Qopli\SdkLaravel\Exceptions\HubException;
 use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
 use Qopli\SdkLaravel\Exceptions\RateLimitException;
+use Qopli\SdkLaravel\Exceptions\UnsupportedCapability;
 use Qopli\SdkLaravel\Qopli;
 use Qopli\SdkLaravel\Support\OAuthReturnUrl;
 
@@ -50,7 +51,8 @@ class IntegrationController extends Controller
      * The only input read from the request is an optional `provider`, which
      * opens the page at that provider; Hub decides whether it is connectable.
      * The account comes from ResolvesAccountId, the return path from config, and
-     * categories, mode and actor from ResolvesConnectSessionContext when bound.
+     * categories, mode, actor and capabilities from ResolvesConnectSessionContext
+     * when bound.
      */
     public function connectSession(Request $request): JsonResponse
     {
@@ -70,6 +72,7 @@ class IntegrationController extends Controller
                 categories: $context['categories'] ?? null,
                 mode: $context['mode'] ?? null,
                 actor: $context['actor'] ?? null,
+                capabilities: $context['capabilities'] ?? null,
                 provider: $validated['provider'] ?? null,
             );
 
@@ -138,6 +141,10 @@ class IntegrationController extends Controller
         }
 
         $body['hub_status'] = $e->status;
+
+        if ($e instanceof UnsupportedCapability) {
+            return response()->json($body, 422);
+        }
 
         if ($e instanceof RateLimitException) {
             return response()->json(

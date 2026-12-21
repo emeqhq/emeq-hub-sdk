@@ -15,6 +15,7 @@ interface ResolvesConnectSessionContext
      *     categories?: list<array{key: string, label: string, type: 'expense'|'income'}>,
      *     mode?: 'manage'|'view',
      *     actor?: array{name: string, email: string},
+     *     capabilities?: list<string>,
      * }
      */
     public function context(?Authenticatable $user): array;

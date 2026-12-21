@@ -116,7 +116,8 @@ describe('with account resolver', function (): void {
             return ($body['account_external_id'] ?? null) === 'tenant-77'
                 && ($body['categories'] ?? null) === [['key' => 'fuel', 'label' => 'Brandstof', 'type' => 'expense']]
                 && ($body['mode'] ?? null) === 'view'
-                && ($body['actor'] ?? null) === ['name' => 'user-5', 'email' => 'jan@example.test'];
+                && ($body['actor'] ?? null) === ['name' => 'user-5', 'email' => 'jan@example.test']
+                && ! array_key_exists('capabilities', $body);
         });
     });
 
@@ -135,6 +136,74 @@ describe('with account resolver', function (): void {
 
             return array_keys($request->body()->all()) === ['account_external_id', 'display_name', 'return_url'];
         });
+    });
+
+    it('connect-session passes capabilities from the context hook to Hub', function (): void {
+        $this->app->bind(ResolvesConnectSessionContext::class, fn (): ResolvesConnectSessionContext => new class implements ResolvesConnectSessionContext
+        {
+            public function context(?Authenticatable $user): array
+            {
+                return ['capabilities' => ['mail.send']];
+            }
+        });
+
+        $mock = new MockClient([
+            CreateConnectSessionRequest::class => MockResponse::make(['url' => 'https://hub.example.test/connect'], 200),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $this->postJson('/api/integrations/connect-session')->assertOk();
+
+        $mock->assertSent(function (Request $request): bool {
+            return $request instanceof CreateConnectSessionRequest
+                && ($request->body()->all()['capabilities'] ?? null) === ['mail.send'];
+        });
+    });
+
+    it('connect-session ignores capabilities sent by the browser', function (): void {
+        $mock = new MockClient([
+            CreateConnectSessionRequest::class => MockResponse::make(['url' => 'https://hub.example.test/connect'], 200),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $this->postJson('/api/integrations/connect-session', ['capabilities' => ['mail.send']])->assertOk();
+
+        $mock->assertSent(function (Request $request): bool {
+            return $request instanceof CreateConnectSessionRequest
+                && ! array_key_exists('capabilities', $request->body()->all());
+        });
+    });
+
+    it('connect-session hands a Hub unsupported_capability rejection to the browser as 422', function (): void {
+        $mock = new MockClient([
+            CreateConnectSessionRequest::class => MockResponse::make([
+                'error' => 'unsupported_capability',
+                'message' => 'Capability not connectable.',
+                'unsupported_capabilities' => ['mail.read'],
+                'allowed_capabilities' => ['mail.send'],
+            ], 422),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $this->postJson('/api/integrations/connect-session')
+            ->assertStatus(422)
+            ->assertJsonPath('error', 'unsupported_capability')
+            ->assertJsonPath('hub_status', 422);
+    });
+
+    it('connect-session still answers 502 for any other Hub 422', function (): void {
+        $mock = new MockClient([
+            CreateConnectSessionRequest::class => MockResponse::make([
+                'error' => 'validation_error',
+                'message' => 'The given data was invalid.',
+            ], 422),
+        ]);
+        app(HubConnector::class)->withMockClient($mock);
+
+        $this->postJson('/api/integrations/connect-session')
+            ->assertStatus(502)
+            ->assertJsonPath('error', 'validation_error')
+            ->assertJsonPath('hub_status', 422);
     });
 
     it('connect-session passes the requested provider through to Hub', function (): void {

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.43.0] — 2026-12-21
+
+### Added
+
+- **`capabilities` on `ResolvesConnectSessionContext::context()`**: the
+  connect-session BFF route passes the optional `capabilities` key from the
+  hook to `POST /v1/connect-sessions`. Without the key the request is
+  unchanged. A `capabilities` field in the browser request is ignored.
+
+### Changed
+
+- The connect-session BFF route answers a Hub 422 `unsupported_capability`
+  with 422 and `error: "unsupported_capability"`, instead of 502.
+
 ## [0.42.0] — 2026-12-21
 
 ### Added
