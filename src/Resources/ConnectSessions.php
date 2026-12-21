@@ -12,6 +12,7 @@ class ConnectSessions extends Resource
      * @param  list<array{key: string, label: string, type: 'expense'|'income'}>|null  $categories
      * @param  'manage'|'view'|null  $mode
      * @param  array{name: string, email: string}|null  $actor
+     * @param  list<string>|null  $capabilities  canonical keys such as `mail.send`
      * @return array<string, mixed>
      */
     public function create(
@@ -22,6 +23,7 @@ class ConnectSessions extends Resource
         ?string $mode = null,
         ?array $actor = null,
         ?string $provider = null,
+        ?array $capabilities = null,
     ): array {
         $accountExternalId = $this->resolveAccountId($accountExternalId);
 
@@ -33,6 +35,7 @@ class ConnectSessions extends Resource
             mode: $mode,
             actor: $actor,
             provider: $provider,
+            capabilities: $capabilities,
         ));
 
         return $this->json($response->json());

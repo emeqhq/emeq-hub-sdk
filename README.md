@@ -519,7 +519,7 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 |---|---|
 | `Qopli::accounts()->create(...)` | `POST /v1/accounts` |
 | `Qopli::integrations()->list(...)` | `GET /v1/integrations` |
-| `Qopli::connectSessions()->create(...)` | `POST /v1/connect-sessions` (`provider:` opens the page at one provider) |
+| `Qopli::connectSessions()->create(...)` | `POST /v1/connect-sessions` (`provider:` opens the page at one provider; `capabilities: ['mail.send']` sends canonical capability keys, an unknown key throws `UnsupportedCapability`) |
 | `Qopli::oauth()->init($provider, ...)` | `POST /v1/oauth/{provider}/init` |
 | `Qopli::connections()->create($accountId, $provider)` | `POST /v1/connections` |
 | `Qopli::connections()->get($id)` | `GET /v1/connections/{id}` |
@@ -703,6 +703,7 @@ Envelope fields map to public properties: `error`, `category`, `requestId`, `sta
 | 429 | `RateLimitException` |
 | 409 `purchase_in_flight` | `PurchaseInFlight` |
 | 409 `document_delete_rejected` | `DocumentDeleteRejected` (`upstreamError`, `upstreamStatus`) |
+| 422 `unsupported_capability` | `UnsupportedCapability` (`unsupportedCapabilities`, `allowedCapabilities`), a `ValidationException` |
 | ≥ 500 | `ServerException` |
 | Missing `QOPLI_*`, unresolvable account id, bad `return_path`, non-lockable cache store | `MissingConfigurationException` (503) |
 

@@ -19,6 +19,7 @@ class CreateConnectSessionRequest extends Request implements HasBody
      * @param  list<array{key: string, label: string, type: 'expense'|'income'}>|null  $categories
      * @param  'manage'|'view'|null  $mode
      * @param  array{name: string, email: string}|null  $actor
+     * @param  list<string>|null  $capabilities
      */
     public function __construct(
         private readonly string $accountExternalId,
@@ -28,6 +29,7 @@ class CreateConnectSessionRequest extends Request implements HasBody
         private readonly ?string $mode = null,
         private readonly ?array $actor = null,
         private readonly ?string $provider = null,
+        private readonly ?array $capabilities = null,
     ) {}
 
     public function resolveEndpoint(): string
@@ -62,6 +64,10 @@ class CreateConnectSessionRequest extends Request implements HasBody
 
         if ($this->provider !== null) {
             $body['provider'] = $this->provider;
+        }
+
+        if ($this->capabilities !== null) {
+            $body['capabilities'] = $this->capabilities;
         }
 
         return $body;

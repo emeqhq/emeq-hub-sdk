@@ -8,6 +8,7 @@ use Qopli\SdkLaravel\Exceptions\HubException;
 use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
 use Qopli\SdkLaravel\Exceptions\NotFoundException;
 use Qopli\SdkLaravel\Exceptions\RateLimitException;
+use Qopli\SdkLaravel\Exceptions\UnsupportedCapability;
 use Qopli\SdkLaravel\Exceptions\ValidationException;
 use Qopli\SdkLaravel\Http\HubConnector;
 use Qopli\SdkLaravel\Http\Request\Accounting\DeleteDocumentRequest;
@@ -403,6 +404,60 @@ it('sends the provider on a connect session when given', function (): void {
         'account_external_id' => 'tenant-1',
         'provider' => 'microsoft',
     ]);
+});
+
+it('sends capabilities on a connect session when given', function (): void {
+    $mock = new MockClient([
+        CreateConnectSessionRequest::class => MockResponse::make(['url' => 'https://hub.example.test/connect'], 200),
+    ]);
+    app(HubConnector::class)->withMockClient($mock);
+
+    app(Qopli::class)->connectSessions()->create(accountExternalId: 'tenant-1', capabilities: ['mail.send']);
+
+    $mock->assertSent(fn (CreateConnectSessionRequest $request): bool => $request->body()->all() === [
+        'account_external_id' => 'tenant-1',
+        'capabilities' => ['mail.send'],
+    ]);
+});
+
+it('throws UnsupportedCapability with both lists when hub rejects a capability', function (): void {
+    $mock = new MockClient([
+        CreateConnectSessionRequest::class => MockResponse::make([
+            'error' => 'unsupported_capability',
+            'message' => 'Niet koppelbare capabilities: x.',
+            'unsupported_capabilities' => ['x'],
+            'allowed_capabilities' => ['mail.send', 'accounting.documents'],
+        ], 422),
+    ]);
+    app(HubConnector::class)->withMockClient($mock);
+
+    try {
+        app(Qopli::class)->connectSessions()->create(accountExternalId: 'tenant-1', capabilities: ['x']);
+        test()->fail('Expected UnsupportedCapability');
+    } catch (UnsupportedCapability $e) {
+        expect($e)->toBeInstanceOf(ValidationException::class)
+            ->and($e->error)->toBe('unsupported_capability')
+            ->and($e->status)->toBe(422)
+            ->and($e->unsupportedCapabilities)->toBe(['x'])
+            ->and($e->allowedCapabilities)->toBe(['mail.send', 'accounting.documents']);
+    }
+});
+
+it('keeps a plain ValidationException for other 422s on a connect session', function (): void {
+    $mock = new MockClient([
+        CreateConnectSessionRequest::class => MockResponse::make([
+            'message' => 'The capabilities field must be an array.',
+            'errors' => ['capabilities' => ['The capabilities field must be an array.']],
+        ], 422),
+    ]);
+    app(HubConnector::class)->withMockClient($mock);
+
+    try {
+        app(Qopli::class)->connectSessions()->create(accountExternalId: 'tenant-1', capabilities: ['x']);
+        test()->fail('Expected ValidationException');
+    } catch (ValidationException $e) {
+        expect($e)->not->toBeInstanceOf(UnsupportedCapability::class);
+    }
 });
 
 it('deletes a booked document by type and external id', function (): void {

@@ -45,6 +45,19 @@ class HubException extends Exception
         return is_bool($value) ? $value : null;
     }
 
+    /** @return list<string> */
+    private static function texts(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map(self::text(...), $value),
+            static fn (?string $line): bool => $line !== null,
+        ));
+    }
+
     /** @return array<string, list<string>> */
     private static function messagesByField(mixed $value): array
     {
@@ -55,10 +68,7 @@ class HubException extends Exception
         $errors = [];
 
         foreach ($value as $field => $messages) {
-            $lines = array_values(array_filter(
-                array_map(self::text(...), is_array($messages) ? $messages : [$messages]),
-                static fn (?string $line): bool => $line !== null,
-            ));
+            $lines = self::texts(is_array($messages) ? $messages : [$messages]);
 
             if ($lines !== []) {
                 $errors[(string) $field] = $lines;
@@ -87,6 +97,11 @@ class HubException extends Exception
                 $message, $error, $category, $requestId, $status, $previous, $retryAfter, $retryable, $errors,
                 upstreamError: self::text($body['upstream_error'] ?? null),
                 upstreamStatus: is_int($body['upstream_status'] ?? null) ? $body['upstream_status'] : null,
+            ),
+            $status === 422 && $error === 'unsupported_capability' => new UnsupportedCapability(
+                $message, $error, $category, $requestId, $status, $previous, $retryAfter, $retryable, $errors,
+                unsupportedCapabilities: self::texts($body['unsupported_capabilities'] ?? null),
+                allowedCapabilities: self::texts($body['allowed_capabilities'] ?? null),
             ),
             $status === 422, $category === 'VALIDATION_ERROR' => new ValidationException($message, $error, $category, $requestId, $status, $previous, $retryAfter, $retryable, $errors),
             $status === 429 => new RateLimitException($message, $error, $category, $requestId, $status, $previous, $retryAfter, $retryable, $errors),

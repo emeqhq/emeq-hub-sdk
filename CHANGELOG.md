@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.42.0] — 2026-12-21
+
+### Added
+
+- **`capabilities:` on `Qopli::connectSessions()->create()`** sends a list of
+  canonical capability keys (such as `mail.send`) as `capabilities` on
+  `POST /v1/connect-sessions`. Left out, the body has no `capabilities` key and
+  the request is unchanged.
+- **`UnsupportedCapability`** is thrown when Hub answers 422
+  `unsupported_capability`. It extends `ValidationException`, so existing
+  `catch` blocks still see it, and carries `unsupportedCapabilities` and
+  `allowedCapabilities` from the response.
+
 ## [0.41.1] — 2026-12-21
 
 ### Fixed
