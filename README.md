@@ -526,7 +526,7 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 | SDK | Hub |
 |---|---|
 | `Qopli::accounts()->create(...)` | `POST /v1/accounts` |
-| `Qopli::integrations()->list(...)` | `GET /v1/integrations` |
+| `Qopli::integrations()->list(...)` | `GET /v1/integrations` (show "Opnieuw koppelen" when `Integration::reconnectRequired($row)` is true; `status` then stays `disconnected`) |
 | `Qopli::connectSessions()->create(...)` | `POST /v1/connect-sessions` (`provider:` opens the page at one provider; `capabilities: ['mail.send']` sends canonical capability keys, an unknown key throws `UnsupportedCapability`) |
 | `Qopli::oauth()->init($provider, ...)` | `POST /v1/oauth/{provider}/init` |
 | `Qopli::connections()->create($accountId, $provider)` | `POST /v1/connections` |

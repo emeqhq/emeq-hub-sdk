@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`Integration::reconnectRequired($row)`** reads the `reconnect_required`
+  field on a `Qopli::integrations()->list()` row. It is true only when Hub
+  sends `true`: the provider refused the refresh and the user must connect
+  again. `status` then stays `disconnected`. A missing key (an older Hub) or a
+  non-boolean value reads `false`.
+
 ## [0.43.2] — 2026-12-22
 
 ### Fixed
