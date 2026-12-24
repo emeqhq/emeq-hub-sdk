@@ -7,6 +7,7 @@ use Qopli\SdkLaravel\Tests\RoutesEnabledTestCase;
 use Qopli\SdkLaravel\Tests\TestCase;
 
 uses(BookingTestCase::class)->in('Feature/Booking');
+uses(TestCase::class)->in('Feature/AccountsTest.php');
 uses(TestCase::class)->in('Feature/HubClientTest.php');
 uses(TestCase::class)->in('Feature/HubMockTest.php');
 uses(TestCase::class)->in('Feature/ItheorieTest.php');
