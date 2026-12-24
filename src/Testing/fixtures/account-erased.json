@@ -1,0 +1,7 @@
+{
+    "external_id": "tenant-1",
+    "status": "erased",
+    "deactivated_at": "2027-01-10T08:30:00+00:00",
+    "erase_at": "2027-04-10T08:30:00+00:00",
+    "erased_at": "2027-04-11T03:20:00+00:00"
+}
