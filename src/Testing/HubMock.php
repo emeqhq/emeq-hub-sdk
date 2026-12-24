@@ -134,6 +134,21 @@ final class HubMock
         return MockResponse::make(self::fixture('connection'), 201);
     }
 
+    public static function accountActive(): MockResponse
+    {
+        return MockResponse::make(self::fixture('account-active'), 200);
+    }
+
+    public static function accountInactive(): MockResponse
+    {
+        return MockResponse::make(self::fixture('account-inactive'), 200);
+    }
+
+    public static function accountErased(): MockResponse
+    {
+        return MockResponse::make(self::fixture('account-erased'), 200);
+    }
+
     public static function mailSent(): MockResponse
     {
         return MockResponse::make(self::fixture('mail-sent'), 202);
@@ -184,6 +199,16 @@ final class HubMock
             '*/v1/extraction/profiles/*' => self::extractionProfileVersion(),
             '*/v1/extraction/runs' => self::extractionRun(),
             '*/v1/extraction/runs/*' => self::extractionRunShow(),
+        ];
+    }
+
+    /** @return array<string, MockResponse> */
+    public static function accounts(): array
+    {
+        return [
+            '*/v1/account' => self::accountActive(),
+            '*/v1/account/deactivate' => self::accountInactive(),
+            '*/v1/account/reactivate' => self::accountActive(),
         ];
     }
 

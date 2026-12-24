@@ -170,6 +170,9 @@ it('serves each factory from its own fixture, with the captured status', functio
         'extraction-run' => [HubMock::extractionRun(), 202],
         'extraction-run-show' => [HubMock::extractionRunShow(), 200],
         'connection' => [HubMock::connection(), 201],
+        'account-active' => [HubMock::accountActive(), 200],
+        'account-inactive' => [HubMock::accountInactive(), 200],
+        'account-erased' => [HubMock::accountErased(), 200],
         'mail-sent' => [HubMock::mailSent(), 202],
         'mailbox-not-enabled' => [HubMock::mailboxNotEnabled(), 422],
         'identity-providers' => [HubMock::identityProviders(), 200],
@@ -267,4 +270,33 @@ it('serves a spent identity code with its own error code', function (): void {
 
     expect(fn () => app(Qopli::class)->identity()->exchange('code-1'))
         ->toThrow(fn (HubException $e) => expect($e->error)->toBe('invalid_identity_code')->and($e->status)->toBe(400));
+});
+
+it('walks a departing customer through inactive, back to active, and erased', function (): void {
+    MockClient::global(HubMock::accounts());
+
+    $accounts = app(Qopli::class)->accounts();
+
+    $active = ['external_id' => 'tenant-1', 'status' => 'active', 'deactivated_at' => null, 'erase_at' => null, 'erased_at' => null];
+
+    expect($accounts->status(ACCOUNT))->toBe($active)
+        ->and($accounts->deactivate(ACCOUNT))->toBe([
+            'external_id' => 'tenant-1',
+            'status' => 'inactive',
+            'deactivated_at' => '2027-01-10T08:30:00+00:00',
+            'erase_at' => '2027-04-10T08:30:00+00:00',
+            'erased_at' => null,
+        ])
+        ->and($accounts->reactivate(ACCOUNT))->toBe($active);
+
+    MockClient::destroyGlobal();
+    MockClient::global(['*/v1/account' => HubMock::accountErased()]);
+
+    expect($accounts->status(ACCOUNT))->toBe([
+        'external_id' => 'tenant-1',
+        'status' => 'erased',
+        'deactivated_at' => '2027-01-10T08:30:00+00:00',
+        'erase_at' => '2027-04-10T08:30:00+00:00',
+        'erased_at' => '2027-04-11T03:20:00+00:00',
+    ]);
 });
