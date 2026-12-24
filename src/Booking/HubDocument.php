@@ -197,7 +197,7 @@ class HubDocument extends Model
             ->whereIn('id', static::currentIds($accountId)->where('external_id', $externalId))
             ->first();
 
-        return $existing ?? static::make([
+        return $existing ?? static::query()->make([
             'account_id' => $accountId,
             'external_id' => $externalId,
         ]);

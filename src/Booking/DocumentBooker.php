@@ -55,6 +55,7 @@ class DocumentBooker
      *                                       recorded as {@see HubDocument::STATUS_UNAVAILABLE}
      *                                       so the backlog can tell it apart from never tried,
      *                                       and the caller should retry
+     * @throws MissingConfigurationException
      */
     public function book(array $document, ?Closure $attachments = null): HubDocument
     {

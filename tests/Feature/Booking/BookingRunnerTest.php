@@ -16,6 +16,7 @@ use Qopli\SdkLaravel\Events\DocumentBooked;
 use Qopli\SdkLaravel\Events\DocumentBookingFailed;
 use Qopli\SdkLaravel\Exceptions\DocumentNotAuthorized;
 use Qopli\SdkLaravel\Exceptions\DocumentNotBookable;
+use Qopli\SdkLaravel\Exceptions\MissingConfigurationException;
 use Qopli\SdkLaravel\Http\HubConnector;
 use Qopli\SdkLaravel\Http\Request\Accounting\CreateDocumentRequest;
 use Qopli\SdkLaravel\Http\Request\Accounting\ValidateDocumentRequest;
@@ -219,6 +220,26 @@ it('lets a throttled check be repeated instead of blaming Hub for it', function 
     expect($resource['retry_after'])->toBe(9)
         ->and($resource['may_retry'])->toBeTrue();
 })->with([429, 503]);
+
+it('answers 502 with the reason when the SDK is misconfigured, and sends nothing', function (): void {
+    config()->set('qopli.timeout', 30);
+    config()->set('qopli.booking.lock_seconds', 30);
+    Event::fake([DocumentBooked::class, DocumentBookingFailed::class]);
+
+    $mock = new MockClient([CreateDocumentRequest::class => HubMock::createDocument()]);
+    app(HubConnector::class)->withMockClient($mock);
+
+    $outcome = runner(['invoice:inv-1' => sendable()])->bookOne('invoice', 'inv-1');
+
+    expect($outcome->booked)->toBeFalse()
+        ->and($outcome->status)->toBe(502)
+        ->and($outcome->mayRetry())->toBeFalse()
+        ->and($outcome->message)->toBe(MissingConfigurationException::bookingLockShorterThanTimeout(30, 30)->getMessage());
+
+    $mock->assertNothingSent();
+    Event::assertDispatched(DocumentBookingFailed::class);
+    Event::assertNotDispatched(DocumentBooked::class);
+});
 
 it('passes the wait Hub asked for through to the batch report', function (): void {
     app(HubConnector::class)->withMockClient(new MockClient([
