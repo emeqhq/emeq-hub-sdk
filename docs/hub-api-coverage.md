@@ -73,14 +73,14 @@ they are actually in use.
 | Area | Endpoints | Wrapped |
 |---|---:|---:|
 | Platform | 1 | 0 |
-| Accounts and connections | 8 | 8 |
+| Accounts and connections | 11 | 11 |
 | Accounting | 13 | 13 |
 | Exact pass-through | 5 | 0 |
 | Billing | 1 | 0 |
 | iTheorie | 6 | 6 |
 | Document extraction | 4 | 4 |
 | Identity | 3 | 3 |
-| **Total (in scope)** | **41** | **34** |
+| **Total (in scope)** | **44** | **37** |
 
 Counts exclude the OAuth callbacks (browser redirects, listed below for
 completeness) and `/v1/admin/billing/*` (Emeq-internal, behind `emeq.admin`).
@@ -99,6 +99,9 @@ providers → connect session or OAuth init → read connection state.
 | | Endpoint | Ability | SDK | |
 |---|---|---|---|---|
 | POST | `/v1/accounts` | — | `accounts()->create()` | ✅ |
+| GET | `/v1/account` | `integrations:manage` \| `consumer:manage-accounts` \| `accounts:deactivate` | `accounts()->status()` | ✅ |
+| POST | `/v1/account/deactivate` | `accounts:deactivate` | `accounts()->deactivate()` | ✅ |
+| POST | `/v1/account/reactivate` | `accounts:deactivate` | `accounts()->reactivate()` | ✅ |
 | GET | `/v1/integrations` | `integrations:manage` \| `consumer:manage-accounts` | `integrations()->list()` | ✅ |
 | POST | `/v1/connect-sessions` | `integrations:manage` \| `consumer:manage-accounts` | `connectSessions()->create()` | ✅ |
 | POST | `/v1/oauth/{provider}/init` | `integrations:manage` | `oauth()->init()` | ✅ |

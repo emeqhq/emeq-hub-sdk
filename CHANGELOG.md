@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`Qopli::accounts()->status()`, `deactivate()` and `reactivate()`** call
+  `GET /v1/account`, `POST /v1/account/deactivate` and
+  `POST /v1/account/reactivate` for a customer who leaves. Hub erases the
+  account's data 90 days after `deactivate()`. The two `POST` calls need a PAT
+  with `accounts:deactivate` (or `*`). Before you deactivate: cancel Mollie
+  subscriptions, fetch open extraction results and wait for open bookings.
+  Afterwards every other call for that account throws `AuthorizationException`
+  with `error` `account_inactive`. `Qopli::identity()` works per consumer and
+  never returns it, so your app itself refuses the login of an inactive
+  customer. `HubMock::accounts()`, `accountActive()`, `accountInactive()` and
+  `accountErased()` fake it. Requires Hub with `/v1/account`.
+
 ## [0.44.0] — 2026-12-22
 
 ### Added

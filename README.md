@@ -526,6 +526,9 @@ suite. `Http\*` is package-internal (BFF / Saloon).
 | SDK | Hub |
 |---|---|
 | `Qopli::accounts()->create(...)` | `POST /v1/accounts` |
+| `Qopli::accounts()->status($externalId)` | `GET /v1/account` (`integrations:manage`, `consumer:manage-accounts` or `accounts:deactivate`) |
+| `Qopli::accounts()->deactivate($externalId)` | `POST /v1/account/deactivate` (`accounts:deactivate`) |
+| `Qopli::accounts()->reactivate($externalId)` | `POST /v1/account/reactivate` (`accounts:deactivate`) |
 | `Qopli::integrations()->list(...)` | `GET /v1/integrations` (show "Opnieuw koppelen" when `Integration::reconnectRequired($row)` is true; `status` then stays `disconnected`) |
 | `Qopli::connectSessions()->create(...)` | `POST /v1/connect-sessions` (`provider:` opens the page at one provider; `capabilities: ['mail.send']` sends canonical capability keys, an unknown key throws `UnsupportedCapability`) |
 | `Qopli::oauth()->init($provider, ...)` | `POST /v1/oauth/{provider}/init` |
@@ -579,6 +582,49 @@ is the whole point of routing through it.
 
 `courses()` returns Hub's `{"links": ..., "data": [...]}` envelope rather than a
 bare list, so paging information survives the call.
+
+### A customer leaves
+
+`Qopli::accounts()->deactivate($externalId)` disconnects every connection of the
+account. Hub erases its data 90 days later. `reactivate()` before that moment
+stops the erase. After it, the account starts empty. Either way the customer
+connects again, because old connections do not come back.
+
+Both calls need a PAT with `accounts:deactivate` (or `*`). That ability is in no
+preset; ask Emeq for it.
+
+Do these three things **before** you deactivate:
+
+- Cancel running Mollie subscriptions with
+  `DELETE /v1/account-subscriptions/{id}`. Hub does not cancel them. Afterwards
+  your app no longer can, and Mollie keeps collecting.
+- Fetch open extraction results. `getRun()` answers 403 afterwards.
+- Wait for open bookings. The tokens are gone, so a queued booking may not run.
+
+```php
+$account = Qopli::accounts()->deactivate('tenant-1');
+$account['status'];   // 'inactive'
+$account['erase_at']; // '2027-04-10T08:30:00+00:00', the same when you call it again
+```
+
+All three calls return `external_id`, `status` (`active`, `inactive` or
+`erased`), `deactivated_at`, `erase_at` and `erased_at`; a date can be `null`.
+Hub sends no webhook after erasing, so read `status()` until it says `erased`.
+Deactivating an erased account returns `erased`. The external id is always
+explicit: these calls never fall back to `ResolvesAccountId`.
+
+Every other call for that account throws `AuthorizationException` while it is
+inactive or erased. Check `$e->error`, not only the class:
+
+| HTTP | `error` | Meaning |
+|---|---|---|
+| 403 | `account_inactive` | This customer is inactive or erased. Do not retry, and do not reactivate on your own. |
+| 403 | `consumer_inactive` | Your whole app is inactive. Contact Emeq. |
+| 403 | `authorization_error` | The PAT lacks the ability. |
+| 404 | `account_not_found` | Unknown account (`NotFoundException`). |
+
+`Qopli::identity()` works per consumer and never returns `account_inactive`.
+Your app itself refuses the login of an inactive customer.
 
 ### Document extraction
 
@@ -991,6 +1037,15 @@ guide; they are not captured from a live login:
 MockClient::global(HubMock::identity()); // providers, startSession and exchange
 
 MockClient::global(['*/v1/identity/exchange' => HubMock::invalidIdentityCode()]);
+```
+
+A departing customer has its own map. The bodies follow Hub's `/v1/account`
+resource; they are not captured from a live account:
+
+```php
+MockClient::global(HubMock::accounts()); // status() active, deactivate() inactive, reactivate() active
+
+MockClient::global(['*/v1/account' => HubMock::accountErased()]); // or accountInactive()
 ```
 
 ### Testing inbound webhooks
